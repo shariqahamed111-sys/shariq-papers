@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#050805">
+  <title>Admin portal | SHARIQ PAPERS</title>
+  <link rel="icon" href="./img/shariq-papers-icon.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="admin.html"><img src="./img/shariq-papers-icon.webp" alt="SHARIQ PAPERS logo" class="brand-logo"><span class="brand-copy">SHARIQ <span>PAPERS</span><small>ADMIN PORTAL</small></span></a>
+    <div class="admin-actions"><a href="index.html">View website</a><button class="btn btn-small hidden" id="logout" type="button">Sign out</button></div>
+  </header>
+
+  <main class="portal" id="mainContent">
+    <section class="login-card" id="loginView">
+      <h1>Admin sign in</h1>
+      <p class="muted">Authorized administrators only. Session is verified by the backend server.</p>
+      <p class="notice hidden" id="backendNotice">SQL backend API is not connected yet. Connect the backend endpoints in BACKEND_SECURITY_SPEC.md to sign in.</p>
+      <form id="loginForm" class="admin-login" novalidate>
+        <label>Admin email<input type="email" id="adminEmail" required autocomplete="username" maxlength="254" placeholder="admin@example.com"></label>
+        <label>Password<input type="password" id="pw" required autocomplete="current-password" maxlength="128" placeholder="Enter admin password"></label>
+        <p class="form-error" id="loginError" role="alert"></p>
+        <button class="btn full" id="loginSubmit" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="admin-summary">
+        <div><b id="sTotal">0</b><small>Total papers</small></div>
+        <div><b id="sPdf">0</b><small>With PDF</small></div>
+        <div><b id="sNoPdf">0</b><small>Missing PDF</small></div>
+        <div><b id="sStatus">Verified</b><small>Server session</small></div>
+      </div>
+      <div class="portal-grid">
+        <form id="paperForm" class="paper-form" novalidate>
+          <h3 id="formHeading">Add a new A/L paper</h3>
+          <input type="hidden" id="editId">
+          <div class="form-grid">
+            <label>Paper title<input id="paperTitle" required maxlength="160" placeholder="e.g. Biology – Grade 13"></label>
+            <label>Subject<select id="paperSubject" required></select></label>
+            <label>A/L year<select id="paperGrade" required></select></label>
+            <label>Paper year<select id="paperYear" required></select></label>
+            <label>Paper type<select id="paperType"><option>Past Paper</option><option>Term Test</option><option>Model Paper</option><option>School Paper</option><option>Marking Scheme</option></select></label>
+            <label>Stream<select id="paperStream"><option>Physical Science</option><option>Biological Science</option><option>Commerce</option><option>Arts</option><option>Technology</option><option>Common</option></select></label>
+            <label>Medium<select id="paperMedium"><option>English</option><option>Sinhala</option><option>Tamil</option></select></label>
+            <label>School / Province<input id="paperSource" maxlength="120" placeholder="e.g. Eastern Province"></label>
+            <label class="file-field">PDF file<input id="paperFile" type="file" accept="application/pdf,.pdf"><small>Genuine PDF only (%PDF- signature verified), up to 10 MB. Leave empty when editing to keep the current file.</small></label>
+          </div>
+          <p class="form-error" id="uploadError" role="alert"></p>
+          <div class="form-actions"><button class="btn" id="saveBtn" type="submit">Save paper</button><button class="btn btn-outline hidden" id="cancelEdit" type="button">Cancel edit</button></div>
+        </form>
+
+        <section class="panel">
+          <div class="admin-list-head"><h3>Manage papers <span class="muted" id="listCount"></span></h3></div>
+          <div class="list-tools">
+            <input type="search" id="listSearch" maxlength="120" placeholder="Search by title, subject, year..." aria-label="Search papers">
+            <button class="btn btn-outline btn-small" id="exportBtn" type="button">Export backup</button>
+            <label class="btn btn-outline btn-small">Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+          </div>
+          <div id="adminPaperList" class="admin-paper-list"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="shared.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
