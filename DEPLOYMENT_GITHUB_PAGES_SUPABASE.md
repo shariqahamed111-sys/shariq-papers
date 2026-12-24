@@ -111,14 +111,22 @@ CREATE POLICY "Public read papers"
 > Your Edge Functions / backend use the **Supabase `service_role` key** (which bypasses RLS on the server only — **never** put `service_role` in frontend JS).
 
 ### Create Your First Admin Account
-Never store a plaintext password. Generate a bcrypt (cost 12+) or Argon2id hash locally (e.g. with Node):
-```bash
-node -e "const bcrypt=require('bcryptjs'); console.log(bcrypt.hashSync('YOUR_STRONG_PASSWORD', 12));"
-```
-Then insert the admin user in **SQL Editor**:
+Never store a plaintext password. You can generate a standard **bcrypt (cost 12)** hash directly inside Supabase's **SQL Editor** using PostgreSQL's built-in `pgcrypto` extension:
 ```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 INSERT INTO users (email, password_hash, role, is_active)
-VALUES ('admin@yourdomain.com', '<PASTE_BCRYPT_OR_ARGON2_HASH>', 'admin', TRUE);
+VALUES (
+  'admin@yourdomain.com',
+  crypt('YOUR_STRONG_PASSWORD', gen_salt('bf', 12)),
+  'admin',
+  TRUE
+);
+```
+
+*(Alternatively, if you prefer to generate the hash locally in Node without installing dependencies into this repo:)*
+```powershell
+npx -p bcryptjs node -e "const bcrypt=require('bcryptjs'); console.log(bcrypt.hashSync('YOUR_STRONG_PASSWORD', 12));"
 ```
 
 ---
