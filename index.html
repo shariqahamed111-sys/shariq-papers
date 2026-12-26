@@ -30,7 +30,7 @@
       <a href="#questions">Questions</a>
       <button class="nav-login" id="loginOpen" type="button">Sign in</button>
       <button class="btn btn-small" id="signupOpen" type="button">Create account</button>
-      <button class="btn btn-small hidden" id="accountOpen" type="button">My account</button>
+      <a class="btn btn-small hidden" id="accountOpen" href="account.html">My account</a>
     </nav>
   </header>
 
@@ -176,38 +176,6 @@
       <button class="btn full" id="authSubmit" type="submit"></button>
     </form>
     <p class="switch"><span id="authSwitchText"></span> <button class="link-btn" type="button" id="authSwitch"></button></p>
-  </dialog>
-
-  <dialog class="modal" id="accountDialog" aria-labelledby="accountHeading">
-    <button class="modal-close" type="button" data-close-dialog aria-label="Close">×</button>
-    <h2 id="accountHeading">My account</h2>
-    <p class="muted" id="accountInfo"></p>
-    <button class="btn btn-small" type="button" id="showSaved">Show my saved papers</button>
-    <button class="btn btn-outline btn-small" type="button" id="studentLogout">Sign out</button>
-    <form id="profileForm" class="account-part" novalidate>
-      <label>Your name<input type="text" id="profileName" autocomplete="name" maxlength="60"></label>
-      <label>Grade<select id="profileGrade"><option value="">Not set</option><option value="12">Grade 12</option><option value="13">Grade 13</option></select></label>
-      <p class="form-error" id="profileError" role="alert"></p>
-      <button class="btn btn-outline btn-small" type="submit">Save changes</button>
-    </form>
-    <details class="account-part">
-      <summary>Change password</summary>
-      <form id="passwordForm" novalidate>
-        <label>Current password<input type="password" id="passwordOld" autocomplete="current-password" maxlength="72"></label>
-        <label>New password<input type="password" id="passwordNew" autocomplete="new-password" maxlength="72"></label>
-        <p class="form-error" id="passwordError" role="alert"></p>
-        <button class="btn btn-outline btn-small" type="submit">Change password</button>
-      </form>
-    </details>
-    <details class="account-part" id="deletePart">
-      <summary>Delete account</summary>
-      <form id="deleteForm" novalidate>
-        <p class="muted">This removes your account and your saved papers for good.</p>
-        <label>Password<input type="password" id="deletePassword" autocomplete="current-password" maxlength="72"></label>
-        <p class="form-error" id="deleteError" role="alert"></p>
-        <button class="btn btn-small danger-btn" type="submit">Delete my account</button>
-      </form>
-    </details>
   </dialog>
 
   <div class="modal-backdrop hidden" id="messageModal" role="dialog" aria-modal="true" aria-labelledby="messageHeading">

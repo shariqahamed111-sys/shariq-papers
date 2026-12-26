@@ -535,6 +535,51 @@
     activeCountAnimations.set(element, requestAnimationFrame(tick));
   }
 
+  // Only a student's session is kept, and only until the tab is closed, because many
+  // students share a computer. Staff sessions stay in memory.
+  const SESSION_KEY = "student-session";
+  const studentSession = {
+    get() {
+      try {
+        const token = sessionStorage.getItem(SESSION_KEY) || "";
+        return /^[0-9a-f]{64}$/.test(token) ? token : "";
+      } catch {
+        return "";
+      }
+    },
+    set(token) {
+      try {
+        if (token) sessionStorage.setItem(SESSION_KEY, token);
+        else sessionStorage.removeItem(SESSION_KEY);
+      } catch {
+        // Storage can be blocked. The student then stays signed in until the page is reloaded.
+      }
+    }
+  };
+
+  const errorText = (res) => (res.offline ? "The server can't be reached. Check your internet connection and try again." : res.error);
+
+  // Counts each paper once per visit. The download never waits for this.
+  const countedDownloads = new Set();
+  function countDownload(id) {
+    if (countedDownloads.has(id)) return;
+    countedDownloads.add(id);
+    apiFetch(`/api/papers/${encodeURIComponent(id)}/download`, { method: "POST", keepalive: true });
+  }
+
+  function createDownloadLink(paper, label, count = true) {
+    const link = document.createElement("a");
+    link.className = "download-link";
+    link.href = paper.downloadUrl;
+    link.download = sanitizeFileName(paper.fileName);
+    link.rel = "noopener noreferrer";
+    link.textContent = label;
+    if (count) link.addEventListener("click", () => countDownload(paper.id));
+    return link;
+  }
+
+  const canDownload = (paper) => Boolean(paper.downloadUrl && isSafeDownloadUrl(paper.downloadUrl));
+
   global.ShariqShared = Object.freeze({
     SUBJECTS,
     GRADES,
@@ -557,6 +602,10 @@
     fillSelectSafe,
     showToast,
     apiFetch,
+    errorText,
+    studentSession,
+    createDownloadLink,
+    canDownload,
     animateCount
   });
 })(window);

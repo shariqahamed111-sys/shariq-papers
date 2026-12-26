@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'self' https://cecnbejedhjchiqnjgpp.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#050805">
+  <meta name="robots" content="noindex">
+  <title>My account | SHARIQ PAPERS</title>
+  <link rel="icon" href="./img/shariq-papers-icon.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="account.css">
+</head>
+<body class="account">
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="SHARIQ PAPERS home">
+      <img src="./img/shariq-papers-icon.webp" alt="" class="brand-logo">
+      <span class="brand-copy">SHARIQ <span>PAPERS</span><small>STUDY • PRACTICE • EXCEL</small></span>
+    </a>
+    <nav>
+      <a class="to-papers" href="index.html#papers">Papers</a>
+      <button class="nav-login hidden" id="signOut" type="button">Sign out</button>
+    </nav>
+  </header>
+
+  <main id="content" class="wrap" tabindex="-1">
+    <h1 id="title">My account</h1>
+    <p class="lead" id="status" role="status">Loading your account...</p>
+    <a class="btn hidden" id="signIn" href="index.html#sign-in">Sign in</a>
+    <button class="btn hidden" id="retry" type="button">Try again</button>
+
+    <div class="account-grid hidden" id="account">
+      <section aria-labelledby="savedTitle">
+        <h2 id="savedTitle">Saved papers</h2>
+        <p class="muted hidden" id="savedNote"></p>
+        <ul class="saved-list" id="savedList"></ul>
+        <a class="btn btn-outline btn-small" href="index.html#papers">Find more papers</a>
+      </section>
+
+      <div class="account-side">
+        <section aria-labelledby="detailsTitle">
+          <h2 id="detailsTitle">Your details</h2>
+          <form id="profileForm" novalidate>
+            <label>Your name<input type="text" id="profileName" autocomplete="name" maxlength="60"></label>
+            <label>Grade<select id="profileGrade"><option value="">Not set</option><option value="12">Grade 12</option><option value="13">Grade 13</option></select></label>
+            <p class="form-error" id="profileError" role="alert"></p>
+            <button class="btn btn-small" type="submit">Save changes</button>
+          </form>
+        </section>
+        <section aria-labelledby="passwordTitle">
+          <h2 id="passwordTitle">Change password</h2>
+          <p class="muted">This signs out your other devices.</p>
+          <form id="passwordForm" novalidate>
+            <label>Current password<input type="password" id="passwordOld" autocomplete="current-password" maxlength="72"></label>
+            <label>New password<input type="password" id="passwordNew" autocomplete="new-password" maxlength="72"><small class="muted">At least 8 characters</small></label>
+            <p class="form-error" id="passwordError" role="alert"></p>
+            <button class="btn btn-small" type="submit">Change password</button>
+          </form>
+        </section>
+        <section aria-labelledby="deleteTitle">
+          <h2 id="deleteTitle">Delete account</h2>
+          <p class="muted">This removes your account and your saved papers for good.</p>
+          <form id="deleteForm" novalidate>
+            <label>Password<input type="password" id="deletePassword" autocomplete="current-password" maxlength="72"></label>
+            <p class="form-error" id="deleteError" role="alert"></p>
+            <button class="btn btn-small danger-btn" type="submit">Delete my account</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <a class="brand footer-brand" href="index.html"><img src="./img/shariq-papers-icon.webp" alt="" class="brand-logo"><span class="brand-copy">SHARIQ <span>PAPERS</span><small>STUDY • PRACTICE • EXCEL</small></span></a>
+    <p>Independent learning resource for Sri Lankan A/L students.</p>
+    <small>© <span id="yearNow"></span> SHARIQ PAPERS. All rights reserved.</small>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="shared.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>

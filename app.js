@@ -8,7 +8,6 @@
   let csrfToken = "";
   let isAuthenticated = false;
   let isSampleMode = false;
-  let account = null; // { name, email, grade } of the signed-in student
   const saved = new Set();
 
   // Populate filter dropdowns using safe DOM APIs (no innerHTML).
@@ -31,26 +30,17 @@
     if (!isAuthenticated) $("savedOnly").checked = false;
   }
 
-  // Counts each paper once per visit. The download never waits for this.
-  const countedDownloads = new Set();
-  function countDownload(id) {
-    if (isSampleMode || countedDownloads.has(id)) return;
-    countedDownloads.add(id);
-    S.apiFetch(`/api/papers/${encodeURIComponent(id)}/download`, { method: "POST", keepalive: true });
+  // Outline when not saved, filled when saved (see .save-link in home.css).
+  function createBookmark() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M6 4h12v16l-6-4.5L6 20z");
+    svg.appendChild(path);
+    return svg;
   }
-
-  function createDownloadLink(paper, label) {
-    const link = document.createElement("a");
-    link.className = "download-link";
-    link.href = paper.downloadUrl;
-    link.download = S.sanitizeFileName(paper.fileName);
-    link.rel = "noopener noreferrer";
-    link.textContent = label;
-    link.addEventListener("click", () => countDownload(paper.id));
-    return link;
-  }
-
-  const canDownload = (paper) => Boolean(paper.downloadUrl && S.isSafeDownloadUrl(paper.downloadUrl));
 
   function createPaperCard(paper, index, schemes) {
     const article = document.createElement("article");
@@ -86,8 +76,8 @@
     bottom.appendChild(sourceSpan);
 
     // Only render a download link when the URL passes strict scheme & path validation.
-    if (canDownload(paper)) {
-      bottom.appendChild(createDownloadLink(paper, "↓ Download PDF"));
+    if (S.canDownload(paper)) {
+      bottom.appendChild(S.createDownloadLink(paper, "↓ Download PDF", !isSampleMode));
     } else {
       const noFile = document.createElement("span");
       noFile.className = "no-file";
@@ -98,7 +88,7 @@
     const extras = document.createElement("div");
     extras.className = "paper-extras";
     for (const scheme of schemes) {
-      const link = createDownloadLink(scheme, "Marking scheme");
+      const link = S.createDownloadLink(scheme, "Marking scheme", !isSampleMode);
       link.className = "scheme-link";
       if (schemes.length > 1) link.textContent += ` (${scheme.medium})`;
       extras.appendChild(link);
@@ -108,7 +98,8 @@
       const save = document.createElement("button");
       save.type = "button";
       save.className = "save-link";
-      save.textContent = isSaved ? "Saved" : "Save";
+      save.appendChild(createBookmark());
+      save.title = isSaved ? "Remove from saved papers" : "Save paper";
       save.dataset.save = paper.id;
       save.setAttribute("aria-pressed", String(isSaved));
       save.setAttribute("aria-label", `Save ${paper.title}`);
@@ -158,11 +149,11 @@
 
     // A linked marking scheme shows on its paper's card, so it needs no card of its own there.
     const shown = new Set(matches.map((p) => p.id));
-    const onCard = (p) => p.schemeFor && shown.has(p.schemeFor) && canDownload(p);
+    const onCard = (p) => p.schemeFor && shown.has(p.schemeFor) && S.canDownload(p);
     const list = matches.filter((p) => !onCard(p));
     const schemes = new Map();
     for (const p of papers) {
-      if (p.schemeFor && canDownload(p)) schemes.set(p.schemeFor, [...(schemes.get(p.schemeFor) || []), p]);
+      if (p.schemeFor && S.canDownload(p)) schemes.set(p.schemeFor, [...(schemes.get(p.schemeFor) || []), p]);
     }
 
     list.sort((a, b) => {
@@ -212,33 +203,11 @@
     render();
   }
 
-  // Only a student's session is kept, and only until the tab is closed, because many
-  // students share a computer. Staff sessions stay in memory.
-  const SESSION_KEY = "student-session";
-  const session = {
-    get() {
-      try {
-        return sessionStorage.getItem(SESSION_KEY) || "";
-      } catch {
-        return "";
-      }
-    },
-    set(token) {
-      try {
-        if (token) sessionStorage.setItem(SESSION_KEY, token);
-        else sessionStorage.removeItem(SESSION_KEY);
-      } catch {
-        // Storage can be blocked. The student then stays signed in until the page is reloaded.
-      }
-    }
-  };
-
   function signOutLocally() {
     isAuthenticated = false;
     csrfToken = "";
-    account = null;
     saved.clear();
-    session.set("");
+    S.studentSession.set("");
     updateAuthUI();
     render();
   }
@@ -246,30 +215,29 @@
   async function startStudentSession(data) {
     isAuthenticated = true;
     csrfToken = data.csrfToken;
-    if (data.role === "student") session.set(csrfToken);
+    S.studentSession.set(csrfToken);
     updateAuthUI();
-    await loadAccount();
+    await loadSaved();
   }
 
-  async function loadAccount() {
+  async function loadSaved() {
     const res = await S.apiFetch("/api/account", { method: "GET" }, csrfToken);
     if (res.status === 401) {
       signOutLocally();
       return;
     }
     if (!res.ok || !res.data) return;
-    account = res.data;
     saved.clear();
     for (const id of res.data.saved) saved.add(id);
     render();
   }
 
   async function checkStudentSession() {
-    const token = session.get();
-    if (!/^[0-9a-f]{64}$/.test(token)) return;
+    const token = S.studentSession.get();
+    if (!token) return;
     const res = await S.apiFetch("/api/auth/me", { method: "GET" }, token);
     if (res.ok && res.data && res.data.authenticated === true) await startStudentSession(res.data);
-    else if (res.status === 401) session.set("");
+    else if (res.status === 401) S.studentSession.set("");
   }
 
   async function toggleSaved(paper, button) {
@@ -297,7 +265,7 @@
     if ($("savedOnly").checked) {
       render();
     } else {
-      button.textContent = add ? "Saved" : "Save";
+      button.title = add ? "Remove from saved papers" : "Save paper";
       button.setAttribute("aria-pressed", String(add));
     }
     toast(add ? "Added to your saved papers." : "Removed from your saved papers.");
@@ -373,6 +341,8 @@
 
   /* Sign in and create account */
   let authMode = "login";
+  // The account page sends signed-out students here, and gets them back afterwards.
+  const fromAccountPage = location.hash === "#sign-in";
 
   function openAuth(mode) {
     authMode = mode;
@@ -392,16 +362,13 @@
   $("loginOpen").addEventListener("click", () => openAuth("login"));
   $("signupOpen").addEventListener("click", () => openAuth("signup"));
   $("authSwitch").addEventListener("click", () => openAuth(authMode === "signup" ? "login" : "signup"));
-  $("joinBtn").addEventListener("click", () => (isAuthenticated ? openAccount() : openAuth("signup")));
-  $("accountOpen").addEventListener("click", () => openAccount());
+  $("joinBtn").addEventListener("click", () => (isAuthenticated ? location.assign("account.html") : openAuth("signup")));
   document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
     btn.addEventListener("click", () => btn.closest("dialog").close());
   });
 
   const sendJson = (path, method, data) =>
     S.apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }, csrfToken);
-
-  const errorText = (res) => (res.offline ? "The server can't be reached. Check your internet connection and try again." : res.error);
 
   $("authForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -422,86 +389,24 @@
       : await sendJson("/api/auth/login", "POST", { email, password });
     $("authSubmit").disabled = false;
 
-    if (res.ok && res.data && res.data.needCode) {
+    if (res.ok && res.data && (res.data.needCode || res.data.role !== "student")) {
+      if (res.data.csrfToken) S.apiFetch("/api/auth/logout", { method: "POST" }, res.data.csrfToken);
       errorEl.textContent = "This is a staff account. Sign in on the admin page.";
       return;
     }
     if (!res.ok || !res.data || res.data.authenticated !== true) {
-      errorEl.textContent = errorText(res) || "Could not sign in.";
+      errorEl.textContent = S.errorText(res) || "Could not sign in.";
       return;
     }
     $("authForm").reset();
     $("authDialog").close();
+    if (fromAccountPage) {
+      S.studentSession.set(res.data.csrfToken);
+      location.assign("account.html");
+      return;
+    }
     await startStudentSession(res.data);
     toast(isSignup ? "Your account is ready." : "You are signed in.");
-  });
-
-  /* My account */
-  async function openAccount() {
-    await loadAccount();
-    if (!isAuthenticated) {
-      openAuth("login");
-      return;
-    }
-    if (!account) {
-      toast("Could not open your account. Try again.");
-      return;
-    }
-    $("accountInfo").textContent = `${account.email}. ${saved.size} saved ${saved.size === 1 ? "paper" : "papers"}.`;
-    $("profileName").value = account.name;
-    $("profileGrade").value = account.grade;
-    for (const id of ["passwordForm", "deleteForm"]) $(id).reset();
-    for (const id of ["profileError", "passwordError", "deleteError"]) $(id).textContent = "";
-    $("accountDialog").showModal();
-  }
-
-  // Sends one of the account forms and shows its result.
-  async function submitAccount(form, errorId, path, method, data, done) {
-    const button = form.querySelector('[type="submit"]');
-    $(errorId).textContent = "";
-    button.disabled = true;
-    const res = await sendJson(path, method, data);
-    button.disabled = false;
-    button.focus(); // turning a button off drops the keyboard focus
-    if (res.status === 401) {
-      $("accountDialog").close();
-      signOutLocally();
-      openAuth("login");
-      $("authError").textContent = "Your session ended. Please sign in again.";
-    } else if (!res.ok) {
-      $(errorId).textContent = errorText(res);
-    } else {
-      done();
-    }
-  }
-
-  $("profileForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const data = { name: $("profileName").value, grade: $("profileGrade").value };
-    submitAccount(e.target, "profileError", "/api/account", "PUT", data, () => toast("Changes saved."));
-  });
-  $("passwordForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const data = { currentPassword: $("passwordOld").value, newPassword: $("passwordNew").value };
-    submitAccount(e.target, "passwordError", "/api/account/password", "POST", data, () => {
-      e.target.reset();
-      toast("Password changed. Other devices were signed out.");
-    });
-  });
-  $("deleteForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    submitAccount(e.target, "deleteError", "/api/account", "DELETE", { password: $("deletePassword").value }, () => {
-      $("accountDialog").close();
-      signOutLocally();
-      toast("Your account was deleted.");
-    });
-  });
-  $("showSaved").addEventListener("click", () => {
-    $("accountDialog").close();
-    resetFilters();
-    $("savedOnly").checked = true;
-    render();
-    $("papers").scrollIntoView();
   });
 
   document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -604,13 +509,6 @@
     $("siteNotice").classList.toggle("hidden", !message);
   }
 
-  $("studentLogout").addEventListener("click", async () => {
-    $("accountDialog").close();
-    await S.apiFetch("/api/auth/logout", { method: "POST" }, csrfToken);
-    signOutLocally();
-    toast("You are signed out.");
-  });
-
   function initScrollReveal() {
     const targets = document.querySelectorAll(".section-heading, .filter-panel, .streams h2, .shelf, .sides .wrap > *, .medium-list, .join .wrap > *, .faq .wrap, footer");
     if (!targets.length) return;
@@ -668,7 +566,9 @@
   updateAuthUI();
   initScrollReveal();
   initScrollEffects();
-  checkStudentSession();
+  checkStudentSession().then(() => {
+    if (fromAccountPage && !isAuthenticated) openAuth("login");
+  });
   loadPapers();
   loadNotice();
 })();

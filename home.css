@@ -434,19 +434,36 @@
 }
 
 .save-link {
-  padding: 6px 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0 -6px -11px; /* lines the icon up with the card text */
+  border-radius: 8px;
   background: none;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 700;
+  color: #c1cdbd;
+}
+
+.save-link svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.save-link:hover {
+  background: #ffffff12;
+  color: var(--green);
 }
 
 .save-link[aria-pressed="true"] {
   color: var(--green);
 }
 
-.save-link:hover {
-  text-decoration: underline;
+.save-link[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 
 .saved-toggle {
@@ -475,7 +492,12 @@
   margin-left: auto;
 }
 
-/* Sign in, create account, my account */
+.topbar nav > a.btn,
+.topbar nav > a.btn:hover {
+  color: #071006;
+}
+
+/* Sign in and create account */
 dialog.modal {
   position: fixed;
   inset: 0;
@@ -506,17 +528,6 @@ dialog.modal[open] {
   margin: 20px 0 0;
   color: var(--muted);
   font-size: 14px;
-}
-
-.account-part {
-  margin-top: 26px;
-  padding-top: 20px;
-  border-top: 1px solid #2b3b28;
-}
-
-.account-part summary {
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .danger-btn {

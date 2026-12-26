@@ -6,7 +6,7 @@ This guide walks through deploying the **SHARIQ PAPERS** static frontend on **Gi
 
 ## Architecture Overview
 
-- **Frontend (GitHub Pages):** Serves `index.html`, `admin.html`, `style.css`, `admin.css`, `shared.js`, `app.js`, `admin.js`, and `img/*` as static files over HTTPS.
+- **Frontend (GitHub Pages):** Serves every `.html`, `.css` and `.js` file in the main folder, and `img/*`, as static files over HTTPS.
 - **Database & File Storage (Supabase):**
   - **Supabase PostgreSQL:** Stores `papers`, `users`, `user_sessions`, and `admin_audit_logs` (adapted from `schema.sql`).
   - **Supabase Storage:** Stores uploaded exam PDFs in a `papers` bucket (10 MB max, `application/pdf` only).
@@ -159,7 +159,7 @@ Currently, `shared.js` calls relative paths (`/api/papers`, `/api/auth/login`, `
    ```
    And pass `API_BASE + url` inside `apiFetch` (keeping `credentials: "include"` if using cookies).
 3. **Update Content Security Policy (CSP):**
-   In both `index.html` and `admin.html`, update `connect-src 'self'` in `<meta http-equiv="Content-Security-Policy" ...>` to include your API origin (and Supabase Storage URL if downloading directly):
+   In `index.html`, `account.html` and `admin.html`, update `connect-src 'self'` in `<meta http-equiv="Content-Security-Policy" ...>` to include your API origin (and Supabase Storage URL if downloading directly):
    ```html
    connect-src 'self' https://<project-ref>.supabase.co;
    ```
