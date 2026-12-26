@@ -312,8 +312,17 @@
       }
     }
 
+    const status = hasOwn(raw, "status") && raw.status === "draft" ? "draft" : "published";
+
+    const rawLink = hasOwn(raw, "schemeFor") ? cleanText(raw.schemeFor, MAX_LENGTHS.id) : "";
+    const schemeFor = /^[A-Za-z0-9_-]{1,64}$/.test(rawLink) ? rawLink : "";
+    const downloads = hasOwn(raw, "downloads") && Number.isSafeInteger(raw.downloads) ? Math.max(0, raw.downloads) : 0;
+
     return {
       id: rawId,
+      status,
+      schemeFor,
+      downloads,
       title,
       subject: SUBJECT_SET.has(subject) ? subject : "Other",
       grade: GRADE_SET.has(grade) ? grade : "12",
@@ -436,8 +445,8 @@
     headers.set("Accept", "application/json");
     headers.set("X-Requested-With", "XMLHttpRequest");
 
-    const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
-    if (isMutating && csrfToken) {
+    // This header carries the session token, so signed-in reads need it too.
+    if (csrfToken) {
       headers.set("X-CSRF-Token", csrfToken);
     }
 

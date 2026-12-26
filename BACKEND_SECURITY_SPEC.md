@@ -19,10 +19,30 @@ This document defines the exact REST API contract and security controls required
 ### Admin-Only Endpoints (Require Verified Session + `role === 'admin'` + `X-CSRF-Token`)
 | Method | Path | Body / Behavior |
 | :--- | :--- | :--- |
+| `GET` | `/api/admin/papers` | Returns every paper, drafts included, with a `status` of `draft` or `published`. The public `GET /api/papers` returns published papers only. |
+| `POST` | `/api/admin/status` | Body: `{ "ids": [...], "status": "draft" \| "published" }`, up to 100 IDs. Logs `UPDATE`. |
+| `POST` | `/api/admin/password` | Body: `{ "currentPassword": "...", "newPassword": "..." }`. New password is 12 to 72 characters. Wrong attempts count toward the account lockout. Ends all other sessions. |
 | `POST` | `/api/admin/papers` | Accepts `application/json` or `multipart/form-data` (when a PDF `file` is attached). Re-validates all fields & PDF `%PDF-` magic bytes server-side, inserts into `papers`, logs to `admin_audit_logs`. |
 | `PUT` | `/api/admin/papers/:id` | Accepts `application/json` or `multipart/form-data`. Updates paper record in `papers` and logs `UPDATE` to `admin_audit_logs`. |
-| `DELETE` | `/api/admin/papers/:id` | Deletes paper record from `papers` and logs `DELETE` to `admin_audit_logs`. |
+| `DELETE` | `/api/admin/papers/:id` | Moves the paper to the recycle bin and logs `DELETE` to `admin_audit_logs`. |
 | `POST` | `/api/admin/import` | Body: `{ "papers": [...] }`. Re-validates every record against strict schema allowlists inside a SQL transaction and logs `IMPORT` to `admin_audit_logs`. |
+
+Roles: `admin` can do everything. `editor` can list, add, edit and publish papers, read messages and mark them done, and manage their own password and two-step login. All other admin routes return `403` to editors.
+
+| Method | Path | Who | Behavior |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/notice` | Public | Home page notice, empty after its end date (Sri Lanka time). |
+| `POST` | `/api/messages` | Public | `{ kind: request \| report \| feedback, message, rating, paperId }`. 10 per hour per address, 300 per hour in total. |
+| `POST` | `/api/papers/:id/download` | Public | Adds one to the download count. |
+| `DELETE` | `/api/admin/papers/:id` | Admin | Moves a paper to the recycle bin. |
+| `GET` | `/api/admin/bin` | Admin | Papers in the recycle bin. |
+| `POST` / `DELETE` | `/api/admin/bin/:id` | Admin | Restores a paper, or deletes it and its PDF for good. |
+| `GET` | `/api/admin/activity?before=` | Admin | 50 audit entries at a time. |
+| `GET` / `PUT` | `/api/admin/notice` | Admin | Reads or sets the notice. |
+| `GET` / `POST` | `/api/admin/users` | Admin | Lists or adds staff accounts. |
+| `PUT` | `/api/admin/users/:id` | Admin | Changes role, access or password, or resets two-step login. Ends that user's sessions. Not allowed on your own account. |
+| `GET` / `PUT` / `DELETE` | `/api/admin/messages/:id` | Staff, delete is admin only | Lists, marks done, deletes. |
+| `POST` | `/api/admin/two-step/start`, `/confirm`, `/off` | Staff | TOTP setup with 8 one-time recovery codes, stored as SHA-256 hashes. |
 
 ---
 

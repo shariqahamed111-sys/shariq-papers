@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'self' https://cecnbejedhjchiqnjgpp.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; connect-src 'self' https://cecnbejedhjchiqnjgpp.supabase.co; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#050805">
@@ -12,67 +12,287 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="admin-theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="admin.css">
 </head>
-<body>
-  <a class="skip-link" href="#mainContent">Skip to content</a>
+<body class="admin-body">
+  <svg class="hidden" aria-hidden="true">
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/></symbol>
+    <symbol id="i-papers" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-messages" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+    <symbol id="i-site" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4l-9 9M10 5H4v15h15v-6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-signout" viewBox="0 0 24 24"><path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM9 5v14M16 9.5L13.5 12l2.5 2.5"/></symbol>
+  </svg>
   <header class="topbar">
-    <a class="brand" href="admin.html"><img src="./img/shariq-papers-icon.webp" alt="SHARIQ PAPERS logo" class="brand-logo"><span class="brand-copy">SHARIQ <span>PAPERS</span><small>ADMIN PORTAL</small></span></a>
-    <div class="admin-actions"><a href="index.html">View website</a><button class="btn btn-small hidden" id="logout" type="button">Sign out</button></div>
+    <button class="bar-btn" id="menuOpen" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg></button>
+    <a class="brand" href="#dashboard"><img src="./img/shariq-papers-icon.webp" alt="" class="brand-logo"><span class="brand-copy">SHARIQ <span>PAPERS</span><small>ADMIN PORTAL</small></span></a>
+    <button class="bar-btn" type="button" data-theme-toggle><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg><span class="sr-only"></span></button>
   </header>
 
-  <main class="portal" id="mainContent">
-    <section class="login-card" id="loginView">
+  <main class="login-main" id="loginView">
+    <section class="login-card">
       <h1>Admin sign in</h1>
-      <p class="muted">Authorized administrators only. Session is verified by the backend server.</p>
-      <p class="notice hidden" id="backendNotice">SQL backend API is not connected yet. Connect the backend endpoints in BACKEND_SECURITY_SPEC.md to sign in.</p>
-      <form id="loginForm" class="admin-login" novalidate>
-        <label>Admin email<input type="email" id="adminEmail" required autocomplete="username" maxlength="254" placeholder="admin@example.com"></label>
-        <label>Password<input type="password" id="pw" required autocomplete="current-password" maxlength="128" placeholder="Enter admin password"></label>
+      <p class="notice hidden" id="backendNotice">The server can't be reached. Check your internet connection and try again.</p>
+      <form id="loginForm" class="stack" novalidate>
+        <label>Email<input type="email" id="adminEmail" required autocomplete="username" maxlength="254"></label>
+        <label>Password<input type="password" id="pw" required autocomplete="current-password" maxlength="128"></label>
+        <label class="hidden" id="codeStep">Code from your authenticator app<input type="text" id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12"><small>Lost your phone? Enter a recovery code.</small></label>
         <p class="form-error" id="loginError" role="alert"></p>
         <button class="btn full" id="loginSubmit" type="submit">Sign in</button>
       </form>
     </section>
+  </main>
 
-    <section id="dashboard" class="hidden">
-      <div class="admin-summary">
-        <div><b id="sTotal">0</b><small>Total papers</small></div>
-        <div><b id="sPdf">0</b><small>With PDF</small></div>
-        <div><b id="sNoPdf">0</b><small>Missing PDF</small></div>
-        <div><b id="sStatus">Verified</b><small>Server session</small></div>
+  <div class="shell hidden" id="shell">
+    <a class="skip-link" href="#mainContent" id="skipLink">Skip to content</a>
+    <aside class="sidebar" id="sidebar">
+      <div class="side-head">
+        <a class="brand" href="#dashboard"><img src="./img/shariq-papers-icon.webp" alt="" class="brand-logo"><span class="brand-copy">SHARIQ <span>PAPERS</span><small>ADMIN PORTAL</small></span></a>
+        <button class="bar-btn" id="menuClose" type="button" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
-      <div class="portal-grid">
-        <form id="paperForm" class="paper-form" novalidate>
-          <h3 id="formHeading">Add a new A/L paper</h3>
-          <input type="hidden" id="editId">
-          <div class="form-grid">
-            <label>Paper title<input id="paperTitle" required maxlength="160" placeholder="e.g. Biology – Grade 13"></label>
-            <label>Subject<select id="paperSubject" required></select></label>
-            <label>A/L year<select id="paperGrade" required></select></label>
-            <label>Paper year<select id="paperYear" required></select></label>
-            <label>Paper type<select id="paperType"><option>Past Paper</option><option>Term Test</option><option>Unit Test</option><option>Model Paper</option><option>School Paper</option><option>Marking Scheme</option><option>Short Notes</option></select></label>
-            <label>Stream<select id="paperStream"><option>Physical Science</option><option>Biological Science</option><option>Commerce</option><option>Arts</option><option>Technology</option><option>Common</option></select></label>
-            <label>Medium<select id="paperMedium"><option>English</option><option>Sinhala</option><option>Tamil</option></select></label>
-            <label>School / Province<input id="paperSource" maxlength="120" placeholder="e.g. Eastern Province"></label>
-            <label class="file-field">PDF file<input id="paperFile" type="file" accept="application/pdf,.pdf"><small>Genuine PDF only (%PDF- signature verified), up to 10 MB. Leave empty when editing to keep the current file.</small></label>
-          </div>
-          <p class="form-error" id="uploadError" role="alert"></p>
-          <div class="form-actions"><button class="btn" id="saveBtn" type="submit">Save paper</button><button class="btn btn-outline hidden" id="cancelEdit" type="button">Cancel edit</button></div>
-        </form>
+      <nav class="side-nav" aria-label="Admin sections">
+          <a href="#dashboard" title="Dashboard"><svg class="icon" aria-hidden="true"><use href="#i-dashboard"></use></svg><span>Dashboard</span></a>
+        <div class="nav-group">
+          <p>Library</p>
+          <a href="#papers" title="Papers"><svg class="icon" aria-hidden="true"><use href="#i-papers"></use></svg><span>Papers</span></a>
+          <a href="#upload" title="Upload"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Upload</span><b class="nav-count hidden" id="queueCount"></b></a>
+          <a href="#bin" title="Recycle bin" data-admin><svg class="icon" aria-hidden="true"><use href="#i-bin"></use></svg><span>Recycle bin</span></a>
+        </div>
+        <div class="nav-group">
+          <p>Students</p>
+          <a href="#messages" title="Messages"><svg class="icon" aria-hidden="true"><use href="#i-messages"></use></svg><span>Messages</span><b class="nav-count hidden" id="messageCount"></b></a>
+        </div>
+        <div class="nav-group">
+          <p>Manage</p>
+          <a href="#activity" title="Activity" data-admin><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg><span>Activity</span></a>
+          <a href="#team" title="Team" data-admin><svg class="icon" aria-hidden="true"><use href="#i-team"></use></svg><span>Team</span></a>
+          <a href="#settings" title="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Settings</span></a>
+        </div>
+      </nav>
+      <div class="side-foot">
+        <button type="button" class="nav-collapse" id="navToggle" aria-controls="sidebar"><svg class="icon" aria-hidden="true"><use href="#i-collapse"></use></svg><span></span></button>
+        <a href="index.html" target="_blank" rel="noopener" title="View website"><svg class="icon" aria-hidden="true"><use href="#i-site"></use></svg><span>View website</span></a>
+        <button type="button" data-theme-toggle><svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg><span></span></button>
+        <button type="button" class="hidden" id="logout" title="Sign out"><svg class="icon" aria-hidden="true"><use href="#i-signout"></use></svg><span>Sign out</span></button>
+        <p class="account"><b id="accountEmail"></b><small id="accountRole"></small></p>
+      </div>
+    </aside>
+    <div class="side-backdrop hidden" id="sideBackdrop"></div>
 
-        <section class="panel">
-          <div class="admin-list-head"><h3>Manage papers <span class="muted" id="listCount"></span></h3></div>
-          <div class="list-tools">
-            <input type="search" id="listSearch" maxlength="120" placeholder="Search by title, subject, year..." aria-label="Search papers">
-            <button class="btn btn-outline btn-small" id="exportBtn" type="button">Export backup</button>
-            <label class="btn btn-outline btn-small">Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+    <main id="mainContent" tabindex="-1">
+      <div class="views">
+        <section data-view="dashboard" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Dashboard</h1><a class="btn btn-small" href="#upload">Upload papers</a></div>
+          <div class="totals" id="totals">
+            <button type="button" data-show="all"><b id="sTotal">0</b><span>All papers</span></button>
+            <button type="button" data-show="published"><b id="sPublished">0</b><span>Published</span></button>
+            <button type="button" data-show="draft"><b id="sDraft">0</b><span>Drafts</span></button>
+            <button type="button" data-show="nopdf"><b id="sNoPdf">0</b><span>Missing a PDF</span></button>
           </div>
-          <div id="adminPaperList" class="admin-paper-list"></div>
+          <div class="todo-grid">
+            <section><h2>Drafts to review</h2><ul class="todo" id="draftList"></ul></section>
+            <section><h2>Papers without a PDF</h2><ul class="todo" id="noPdfList"></ul></section>
+            <section><h2>Most downloaded papers</h2><ul class="todo" id="topPapers"></ul></section>
+            <section><h2>Downloads by subject</h2><ul class="todo" id="topSubjects"></ul></section>
+          </div>
+        </section>
+
+        <section data-view="papers" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Papers</h1><button class="btn btn-outline btn-small" id="addBlank" type="button">Add without PDF</button><a class="btn btn-small" href="#upload">Upload papers</a></div>
+          <div class="filter-bar" id="filterBar">
+            <label class="wide">Search<input type="search" id="fSearch" maxlength="120" placeholder="Title, school or province"></label>
+            <label>Subject<select id="fSubject"></select></label>
+            <label>Year<select id="fYear"></select></label>
+            <label>Type<select id="fType"></select></label>
+            <label>Status<select id="fStatus"><option value="">All</option><option value="published">Published</option><option value="draft">Draft</option></select></label>
+            <label>PDF<select id="fPdf"><option value="">All</option><option value="yes">Has PDF</option><option value="no">No PDF</option></select></label>
+            <label>Sort by<select id="fSort"><option value="added">Recently added</option><option value="downloads">Most downloads</option><option value="newest">Newest year</option><option value="oldest">Oldest year</option><option value="title">Title A–Z</option><option value="subject">Subject A–Z</option></select></label>
+          </div>
+          <div class="list-bar">
+            <p id="listCount" role="status"></p>
+            <button class="link-btn hidden" id="clearFilters" type="button">Clear filters</button>
+            <div class="bulk hidden" id="bulkBar">
+              <span id="bulkCount"></span>
+              <button class="btn btn-small" type="button" data-bulk="published">Publish</button>
+              <button class="btn btn-outline btn-small" type="button" data-bulk="draft">Move to drafts</button>
+            </div>
+          </div>
+          <table class="paper-table" id="paperTable">
+            <thead><tr>
+              <th class="c-check"><input type="checkbox" id="checkPage" aria-label="Select all papers on this page"></th>
+              <th>Paper</th><th>Subject</th><th>Year</th><th>Type</th><th>Status</th><th><span class="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody id="paperRows"></tbody>
+          </table>
+          <p class="empty hidden" id="listEmpty"></p>
+          <nav class="pager hidden" id="pager" aria-label="Pages of papers">
+            <button class="btn btn-outline btn-small" id="prevPage" type="button">Previous</button>
+            <span id="pageInfo"></span>
+            <button class="btn btn-outline btn-small" id="nextPage" type="button">Next</button>
+          </nav>
+        </section>
+
+        <section data-view="upload" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Upload papers</h1></div>
+          <form id="uploadForm" novalidate>
+            <label class="drop" id="dropZone">
+              <input type="file" id="bulkFiles" accept="application/pdf,.pdf" multiple>
+              <b>Drop PDFs here or choose files</b>
+              <span>As many as you like, up to 10 MB each</span>
+            </label>
+            <fieldset id="sharedFields">
+              <legend>Details for all files</legend>
+              <div class="form-grid" data-fields="u"></div>
+            </fieldset>
+            <div class="hidden" id="queueWrap">
+              <h2>Files <span class="muted" id="queueInfo"></span></h2>
+              <p class="muted">Titles come from the file names. Change the title, year or type of any file here.</p>
+              <ul class="queue" id="queue"></ul>
+            </div>
+            <p class="form-error" id="bulkError" role="alert"></p>
+            <div class="form-actions">
+              <button class="btn" id="saveDrafts" type="submit" value="draft">Save as drafts</button>
+              <button class="btn btn-outline" id="savePublished" type="submit" value="published">Publish now</button>
+              <span class="muted" id="bulkProgress" role="status"></span>
+            </div>
+          </form>
+        </section>
+
+        <section data-view="messages" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Messages</h1></div>
+          <div class="filter-bar short" id="messageFilters">
+            <label>Show<select id="mState"><option value="new">New</option><option value="done">Done</option><option value="">All</option></select></label>
+            <label>Kind<select id="mKind"><option value="">All</option><option value="request">Paper requests</option><option value="report">Problem reports</option><option value="feedback">Feedback</option></select></label>
+          </div>
+          <div class="list-bar"><p id="messageInfo" role="status"></p></div>
+          <ul class="todo" id="messageList"></ul>
+        </section>
+
+        <section data-view="bin" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Recycle bin</h1></div>
+          <p class="muted">Students can't see these papers. They stay here until you restore them or delete them for good.</p>
+          <ul class="todo" id="binList"></ul>
+        </section>
+
+        <section data-view="activity" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Activity</h1></div>
+          <ul class="todo" id="activityList"></ul>
+          <div class="form-actions"><button class="btn btn-outline btn-small hidden" id="moreActivity" type="button">Show older</button></div>
+        </section>
+
+        <section data-view="team" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Team</h1></div>
+          <p class="muted">Admins can do everything. Editors can add, edit and publish papers and handle messages, but can't delete papers or manage the team.</p>
+          <ul class="todo" id="teamList"></ul>
+          <h2 class="spaced">Add a person</h2>
+          <form id="teamForm" novalidate>
+            <div class="form-grid">
+              <label>Email<input type="email" id="tEmail" autocomplete="off" maxlength="254"></label>
+              <label>Role<select id="tRole"><option value="editor">Editor</option><option value="admin">Admin</option></select></label>
+              <label>First password<input type="text" id="tPassword" autocomplete="off" maxlength="72"><small>At least 12 characters. Ask them to change it in Settings.</small></label>
+            </div>
+            <p class="form-error" id="teamError" role="alert"></p>
+            <button class="btn" id="teamSubmit" type="submit">Add person</button>
+          </form>
+        </section>
+
+        <section data-view="settings" class="hidden">
+          <div class="view-head"><h1 tabindex="-1">Settings</h1></div>
+          <div class="settings-grid">
+            <section data-admin>
+              <h2>Home page notice</h2>
+              <p class="muted">Shown at the top of the website. Leave it empty to show nothing.</p>
+              <form id="noticeForm" class="stack" novalidate>
+                <label>Notice<textarea id="nMessage" rows="3" maxlength="300"></textarea></label>
+                <label>Last day to show it<input type="date" id="nEnds"><small>Optional</small></label>
+                <p class="form-error" id="noticeError" role="alert"></p>
+                <button class="btn" id="noticeSubmit" type="submit">Save notice</button>
+              </form>
+            </section>
+            <section>
+              <h2>Two-step login</h2>
+              <p class="muted" id="twoStepText"></p>
+              <form id="twoStepForm" class="stack" novalidate>
+                <label>Your password<input type="password" id="sPassword" autocomplete="current-password" maxlength="128"></label>
+                <label id="sCodeLabel">Code from your app, or a recovery code<input type="text" id="sCode" autocomplete="one-time-code" maxlength="12"></label>
+                <p class="form-error" id="twoStepError" role="alert"></p>
+                <button class="btn" id="twoStepSubmit" type="submit"></button>
+              </form>
+              <form id="twoStepSetup" class="stack hidden" novalidate>
+                <p class="muted">Scan this with an authenticator app, such as Google Authenticator. On this phone? <a class="inline-link" id="qrLink">Open it in the app</a>.</p>
+                <canvas id="qr" role="img" aria-label="QR code for your authenticator app"></canvas>
+                <p class="muted">Or type this key: <code id="qrKey"></code></p>
+                <label>6-digit code from the app<input type="text" id="setupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+                <p class="form-error" id="setupError" role="alert"></p>
+                <button class="btn" id="setupSubmit" type="submit">Confirm</button>
+              </form>
+              <div id="recovery" class="hidden">
+                <p class="notice">Save these recovery codes now. They are shown only once. Each one signs you in once if you lose your phone.</p>
+                <pre id="recoveryCodes"></pre>
+                <button class="btn" id="recoveryDone" type="button">I saved them</button>
+              </div>
+            </section>
+            <section>
+              <h2>Change password</h2>
+              <p class="muted">Use at least 12 characters. This signs out every other device.</p>
+              <form id="passwordForm" class="stack" novalidate>
+                <input type="text" id="pwUser" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
+                <label>Current password<input type="password" id="pwCurrent" autocomplete="current-password" maxlength="128"></label>
+                <label>New password<input type="password" id="pwNew" autocomplete="new-password" maxlength="72"></label>
+                <label>New password again<input type="password" id="pwAgain" autocomplete="new-password" maxlength="72"></label>
+                <p class="form-error" id="pwError" role="alert"></p>
+                <button class="btn" id="pwSubmit" type="submit">Change password</button>
+              </form>
+            </section>
+            <section data-admin>
+              <h2>Backup</h2>
+              <p class="muted">A backup holds the details and links of every paper, drafts included. It does not hold the PDF files.</p>
+              <p class="muted">Importing replaces papers that have the same ID and adds the rest.</p>
+              <div class="form-actions">
+                <button class="btn btn-outline" id="exportBtn" type="button">Export backup</button>
+                <button class="btn btn-outline" id="importBtn" type="button">Import backup</button>
+                <input type="file" id="importFile" accept="application/json,.json" class="hidden" tabindex="-1" aria-label="Backup file">
+              </div>
+            </section>
+          </div>
         </section>
       </div>
-    </section>
-  </main>
+    </main>
+  </div>
+
+  <dialog id="editDialog" class="dialog" aria-labelledby="formHeading">
+    <form id="paperForm" novalidate>
+      <h2 id="formHeading">Edit paper</h2>
+      <div class="form-grid">
+        <label class="wide">Title<input id="eTitle" maxlength="160"></label>
+        <label>Status<select id="eStatus"><option value="draft">Draft</option><option value="published">Published</option></select></label>
+      </div>
+      <div class="form-grid" data-fields="e"></div>
+      <label class="hidden" id="schemeLabel">Marking scheme for<select id="eScheme"></select><small>Students see this marking scheme on that paper.</small></label>
+      <p class="notice hidden" id="editWarning" role="status"></p>
+      <label>PDF file<input id="eFile" type="file" accept="application/pdf,.pdf"><small id="eFileNote"></small></label>
+      <p class="form-error" id="editError" role="alert"></p>
+      <div class="form-actions"><button class="btn" id="saveBtn" type="submit">Save</button><button class="btn btn-outline" type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="previewDialog" class="dialog preview" aria-labelledby="previewTitle">
+    <div class="preview-head"><h2 id="previewTitle"></h2><a class="btn btn-outline btn-small" id="previewOpen" target="_blank" rel="noopener noreferrer">Open in new tab</a><button class="btn btn-small" type="button" data-close>Close</button></div>
+    <p class="preview-note" id="previewNote" role="status"></p>
+    <iframe id="previewFrame" title="PDF preview" class="hidden"></iframe>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="shared.js"></script>
   <script src="admin.js"></script>

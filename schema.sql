@@ -1,4 +1,5 @@
 -- SHARIQ PAPERS — Standard SQL Schema (MySQL 8+ / PostgreSQL 14+ compatible)
+-- This is the starting schema. Run the files in supabase/migrations/ after it, in name order.
 -- Note: File storage internals are intentionally excluded; `file_ref` holds an
 -- opaque identifier or safe download path managed by your backend/storage layer.
 
@@ -47,6 +48,7 @@ CREATE TABLE papers (
     medium IN ('English', 'Sinhala', 'Tamil')
   ),
   source VARCHAR(120) NOT NULL DEFAULT 'School resource',
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
   file_name VARCHAR(120) NOT NULL DEFAULT '',
   file_ref VARCHAR(512) NOT NULL DEFAULT '', -- Opaque storage ref or safe /api/papers/:id/download path
   created_by BIGINT NULL,

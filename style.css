@@ -642,6 +642,151 @@ kbd {
   display: none !important;
 }
 
+/* Notice, card extras and student messages */
+.site-notice {
+  margin: 0;
+  padding: 12px 5%;
+  background: #173017;
+  color: #eaffdf;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.paper-item .paper-detail {
+  margin-bottom: 14px;
+}
+
+.paper-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 10px;
+}
+
+.scheme-link,
+.report-link {
+  padding: 6px 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scheme-link {
+  color: var(--green);
+}
+
+.report-link {
+  margin-left: auto;
+  color: #91a08c;
+}
+
+.scheme-link:hover,
+.report-link:hover {
+  text-decoration: underline;
+}
+
+.help-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+
+.help-bar > div {
+  flex: 1 1 300px;
+}
+
+.help-bar h3 {
+  margin: 0 0 4px;
+  font: 800 20px Manrope, sans-serif;
+}
+
+.help-bar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.modal textarea,
+.modal select {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 12px;
+  border: 1px solid #30402e;
+  border-radius: 7px;
+  background: #080e08;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  resize: vertical;
+}
+
+.rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: #c1cdbd;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.modal form .rating label {
+  position: relative;
+  flex: 1;
+  margin: 0;
+}
+
+.modal .rating input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rating span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 1px solid #30402e;
+  border-radius: 7px;
+  font-size: 16px;
+}
+
+.rating input:checked + span {
+  border-color: var(--green);
+  background: var(--green);
+  color: #071006;
+}
+
+.rating input:focus-visible + span {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.rating small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* Study Banner */
 .study-banner {
   max-width: 1150px;

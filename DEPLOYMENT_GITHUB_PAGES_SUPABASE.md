@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS papers (
     medium IN ('English', 'Sinhala', 'Tamil')
   ),
   source VARCHAR(120) NOT NULL DEFAULT 'School resource',
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
   file_name VARCHAR(120) NOT NULL DEFAULT '',
   file_ref VARCHAR(512) NOT NULL DEFAULT '',
   created_by BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
@@ -105,10 +106,13 @@ ALTER TABLE admin_audit_logs ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Public read papers"
   ON papers FOR SELECT
   TO anon, authenticated
-  USING (true);
+  USING (status = 'published');
 ```
 
 > Your Edge Functions / backend use the **Supabase `service_role` key** (which bypasses RLS on the server only — **never** put `service_role` in frontend JS).
+
+### Run the Later Database Updates
+Run every file in `supabase/migrations/` in the SQL Editor, in name order. They are safe to run again. If you change the schema, add a new file there and run it **before** deploying the API.
 
 ### Create Your First Admin Account
 Never store a plaintext password. You can generate a standard **bcrypt (cost 12)** hash directly inside Supabase's **SQL Editor** using PostgreSQL's built-in `pgcrypto` extension:

@@ -32,6 +32,8 @@
     </nav>
   </header>
 
+  <p class="site-notice hidden" id="siteNotice" role="status"></p>
+
   <main id="home">
     <section class="hero">
       <div class="hero-content">
@@ -69,6 +71,11 @@
       <div class="results-line"><span id="resultsCount">Loading papers...</span><label class="sort-wrap">SORT BY<select id="sortFilter"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Subject A–Z</option></select></label></div>
       <div class="paper-grid" id="paperGrid"></div>
       <div class="empty-state hidden" id="emptyState"><div>⌕</div><h3>No papers found</h3><p>Try changing your search or filters.</p><button class="btn btn-outline" id="emptyReset" type="button">Clear filters</button></div>
+      <div class="help-bar">
+        <div><h3>Can't find a paper?</h3><p>Tell us which one you need, or tell us how the website works for you.</p></div>
+        <button class="btn" type="button" data-message="request">Request a paper</button>
+        <button class="btn btn-outline" type="button" data-message="feedback">Give feedback</button>
+      </div>
     </section>
 
     <section class="study-banner" id="about">
@@ -99,6 +106,31 @@
         <label>Password<input type="password" id="loginPassword" required autocomplete="current-password" maxlength="128" placeholder="Enter password"></label>
         <p class="form-error" id="loginError" role="alert"></p>
         <button class="btn full" id="loginSubmit" type="submit">Sign in</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="messageModal" role="dialog" aria-modal="true" aria-labelledby="messageHeading">
+    <div class="modal">
+      <button class="modal-close" type="button" data-close aria-label="Close">×</button>
+      <h2 id="messageHeading"></h2>
+      <p class="muted" id="messageIntro"></p>
+      <form id="messageForm" novalidate>
+        <fieldset class="rating" id="ratingField">
+          <legend>How useful is this website?</legend>
+          <label><input type="radio" name="rating" value="1"><span>1</span></label>
+          <label><input type="radio" name="rating" value="2"><span>2</span></label>
+          <label><input type="radio" name="rating" value="3"><span>3</span></label>
+          <label><input type="radio" name="rating" value="4"><span>4</span></label>
+          <label><input type="radio" name="rating" value="5"><span>5</span></label>
+          <small>1 is not useful, 5 is very useful</small>
+        </fieldset>
+        <label id="problemField">What is wrong?<select id="problem"><option>The download does not work</option><option>It is the wrong paper</option><option>Pages are missing or hard to read</option><option>The details are wrong</option><option>Something else</option></select></label>
+        <label><span id="messageLabel"></span><textarea id="messageText" rows="4" maxlength="900"></textarea></label>
+        <input class="hidden" type="text" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="muted">Please don't include your name, phone number or email.</p>
+        <p class="form-error" id="messageError" role="alert"></p>
+        <button class="btn full" id="messageSubmit" type="submit">Send</button>
       </form>
     </div>
   </div>
