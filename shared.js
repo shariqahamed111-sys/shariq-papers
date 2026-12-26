@@ -180,7 +180,7 @@
   ]);
 
   // Same-origin API base by default (override only if deploying API on another HTTPS origin).
-  const API_BASE = "";
+  const API_BASE = "https://cecnbejedhjchiqnjgpp.supabase.co/functions/v1/api";
 
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj, key);
