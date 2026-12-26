@@ -38,7 +38,7 @@ CREATE TABLE papers (
   grade VARCHAR(4) NOT NULL CHECK (grade IN ('12', '13')),
   paper_year SMALLINT NOT NULL CHECK (paper_year >= 1980 AND paper_year <= 2100),
   paper_type VARCHAR(40) NOT NULL CHECK (
-    paper_type IN ('Past Paper', 'Term Test', 'Model Paper', 'School Paper', 'Marking Scheme')
+    paper_type IN ('Past Paper', 'Term Test', 'Unit Test', 'Model Paper', 'School Paper', 'Marking Scheme', 'Short Notes')
   ),
   stream VARCHAR(40) NOT NULL DEFAULT 'Common' CHECK (
     stream IN ('Physical Science', 'Biological Science', 'Commerce', 'Arts', 'Technology', 'Common')

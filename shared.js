@@ -42,9 +42,11 @@
   const PAPER_TYPES = Object.freeze([
     "Past Paper",
     "Term Test",
+    "Unit Test",
     "Model Paper",
     "School Paper",
-    "Marking Scheme"
+    "Marking Scheme",
+    "Short Notes"
   ]);
   const STREAMS = Object.freeze([
     "Physical Science",
@@ -180,7 +182,7 @@
   ]);
 
   // Same-origin API base by default (override only if deploying API on another HTTPS origin).
-  const API_BASE = "https://cecnbejedhjchiqnjgpp.supabase.co/functions/v1/api";
+  const API_BASE = "https://cecnbejedhjchiqnjgpp.supabase.co/functions/v1";
 
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj, key);

@@ -11,7 +11,7 @@ const FILES = `${URL_BASE}/storage/v1/object/public/papers/`;
 const MAX_PDF = 10 * 1024 * 1024;
 const DUMMY_HASH = bcrypt.hashSync("unused", 4).replace("$04$", "$12$");
 
-const TYPES = ["Past Paper", "Term Test", "Model Paper", "School Paper", "Marking Scheme"];
+const TYPES = ["Past Paper", "Term Test", "Unit Test", "Model Paper", "School Paper", "Marking Scheme", "Short Notes"];
 const STREAMS = ["Physical Science", "Biological Science", "Commerce", "Arts", "Technology", "Common"];
 const MEDIUMS = ["English", "Sinhala", "Tamil"];
 
