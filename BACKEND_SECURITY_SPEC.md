@@ -21,7 +21,7 @@ This document defines the exact REST API contract and security controls required
 | :--- | :--- | :--- |
 | `GET` | `/api/admin/papers` | Returns every paper, drafts included, with a `status` of `draft` or `published`. The public `GET /api/papers` returns published papers only. |
 | `POST` | `/api/admin/status` | Body: `{ "ids": [...], "status": "draft" \| "published" }`, up to 100 IDs. Logs `UPDATE`. |
-| `POST` | `/api/admin/password` | Body: `{ "currentPassword": "...", "newPassword": "..." }`. New password is 12 to 72 characters. Wrong attempts count toward the account lockout. Ends all other sessions. |
+| `POST` | `/api/account/password` | Body: `{ "currentPassword": "...", "newPassword": "..." }`. New password is 12 to 72 characters. Wrong attempts count toward the account lockout. Ends all other sessions. |
 | `POST` | `/api/admin/papers` | Accepts `application/json` or `multipart/form-data` (when a PDF `file` is attached). Re-validates all fields & PDF `%PDF-` magic bytes server-side, inserts into `papers`, logs to `admin_audit_logs`. |
 | `PUT` | `/api/admin/papers/:id` | Accepts `application/json` or `multipart/form-data`. Updates paper record in `papers` and logs `UPDATE` to `admin_audit_logs`. |
 | `DELETE` | `/api/admin/papers/:id` | Moves the paper to the recycle bin and logs `DELETE` to `admin_audit_logs`. |
@@ -41,6 +41,11 @@ Roles: `admin` can do everything. `editor` can list, add, edit and publish paper
 | `GET` / `PUT` | `/api/admin/notice` | Admin | Reads or sets the notice. |
 | `GET` / `POST` | `/api/admin/users` | Admin | Lists or adds staff accounts. |
 | `PUT` | `/api/admin/users/:id` | Admin | Changes role, access or password, or resets two-step login. Ends that user's sessions. Not allowed on your own account. |
+| `POST` | `/api/auth/signup` | Public | `{ name, email, password, grade }`. Creates a student account and signs in. Passwords are 8 to 72 characters. 40 per hour per address, 300 per hour in total. Emails are not verified. |
+| `GET` / `PUT` / `DELETE` | `/api/account` | Signed in | Own profile and saved papers. Only students can delete their account, with their password. |
+| `POST` | `/api/account/password` | Signed in | Changes the own password and ends other sessions. Replaces `/api/admin/password`. |
+| `PUT` / `DELETE` | `/api/account/saved/:paperId` | Signed in | Saves or removes a paper. |
+| `GET` | `/api/admin/students?q=&state=&page=` | Admin | 50 students at a time. `PUT` and `DELETE` on `/api/admin/users/:id` manage them. |
 | `GET` / `PUT` / `DELETE` | `/api/admin/messages/:id` | Staff, delete is admin only | Lists, marks done, deletes. |
 | `POST` | `/api/admin/two-step/start`, `/confirm`, `/off` | Staff | TOTP setup with 8 one-time recovery codes, stored as SHA-256 hashes. |
 

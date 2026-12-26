@@ -8,6 +8,8 @@
   let csrfToken = "";
   let isAuthenticated = false;
   let isSampleMode = false;
+  let account = null; // { name, email, grade } of the signed-in student
+  const saved = new Set();
 
   // Populate filter dropdowns using safe DOM APIs (no innerHTML).
   S.fillSelectSafe($("gradeFilter"), S.GRADES, "Both years");
@@ -22,7 +24,11 @@
 
   function updateAuthUI() {
     $("loginOpen").classList.toggle("hidden", isAuthenticated);
-    $("studentLogout").classList.toggle("hidden", !isAuthenticated);
+    $("signupOpen").classList.toggle("hidden", isAuthenticated);
+    $("joinBtn").textContent = isAuthenticated ? "Open my account" : "Create account";
+    $("accountOpen").classList.toggle("hidden", !isAuthenticated);
+    $("savedToggle").classList.toggle("hidden", !isAuthenticated);
+    if (!isAuthenticated) $("savedOnly").checked = false;
   }
 
   // Counts each paper once per visit. The download never waits for this.
@@ -98,6 +104,17 @@
       extras.appendChild(link);
     }
     if (!isSampleMode) {
+      const isSaved = saved.has(paper.id);
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "save-link";
+      save.textContent = isSaved ? "Saved" : "Save";
+      save.dataset.save = paper.id;
+      save.setAttribute("aria-pressed", String(isSaved));
+      save.setAttribute("aria-label", `Save ${paper.title}`);
+      save.addEventListener("click", () => toggleSaved(paper, save));
+      extras.appendChild(save);
+
       const report = document.createElement("button");
       report.type = "button";
       report.className = "report-link";
@@ -118,20 +135,24 @@
     const y = $("yearFilter").value;
     const t = $("typeFilter").value;
     const stream = $("streamFilter").value;
+    const medium = $("mediumFilter").value;
+    const onlySaved = $("savedOnly").checked;
     const sort = $("sortFilter").value;
 
     const matches = papers.filter((p) => {
-      const hay = [p.title, p.subject, p.source, p.medium, p.year, p.stream]
+      const hay = [p.title, p.subject, p.source, p.medium, p.year, p.stream, p.type]
         .map((v) => String(v || ""))
         .join(" ")
         .toLowerCase();
       return (
-        (!q || hay.includes(q)) &&
+        (!q || q.split(/\s+/).every((word) => hay.includes(word))) &&
         (!g || p.grade === g) &&
         (!s || p.subject === s) &&
         (!y || p.year === y) &&
         (!t || p.type === t) &&
-        (!stream || p.stream === stream)
+        (!stream || p.stream === stream) &&
+        (!medium || p.medium === medium) &&
+        (!onlySaved || saved.has(p.id))
       );
     });
 
@@ -179,6 +200,7 @@
         papers = rawList
           .map((item) => S.normalizePaperRecord(item, { strict: false }))
           .filter(Boolean);
+        showStreamCounts();
         render();
         return;
       }
@@ -190,22 +212,102 @@
     render();
   }
 
-  async function checkStudentSession() {
-    const res = await S.apiFetch("/api/auth/me", { method: "GET" });
-    if (res.ok && res.data && res.data.authenticated === true) {
-      isAuthenticated = true;
-      csrfToken = typeof res.data.csrfToken === "string" ? res.data.csrfToken : "";
-    } else {
-      isAuthenticated = false;
-      csrfToken = "";
+  // Only a student's session is kept, and only until the tab is closed, because many
+  // students share a computer. Staff sessions stay in memory.
+  const SESSION_KEY = "student-session";
+  const session = {
+    get() {
+      try {
+        return sessionStorage.getItem(SESSION_KEY) || "";
+      } catch {
+        return "";
+      }
+    },
+    set(token) {
+      try {
+        if (token) sessionStorage.setItem(SESSION_KEY, token);
+        else sessionStorage.removeItem(SESSION_KEY);
+      } catch {
+        // Storage can be blocked. The student then stays signed in until the page is reloaded.
+      }
     }
+  };
+
+  function signOutLocally() {
+    isAuthenticated = false;
+    csrfToken = "";
+    account = null;
+    saved.clear();
+    session.set("");
     updateAuthUI();
+    render();
+  }
+
+  async function startStudentSession(data) {
+    isAuthenticated = true;
+    csrfToken = data.csrfToken;
+    if (data.role === "student") session.set(csrfToken);
+    updateAuthUI();
+    await loadAccount();
+  }
+
+  async function loadAccount() {
+    const res = await S.apiFetch("/api/account", { method: "GET" }, csrfToken);
+    if (res.status === 401) {
+      signOutLocally();
+      return;
+    }
+    if (!res.ok || !res.data) return;
+    account = res.data;
+    saved.clear();
+    for (const id of res.data.saved) saved.add(id);
+    render();
+  }
+
+  async function checkStudentSession() {
+    const token = session.get();
+    if (!/^[0-9a-f]{64}$/.test(token)) return;
+    const res = await S.apiFetch("/api/auth/me", { method: "GET" }, token);
+    if (res.ok && res.data && res.data.authenticated === true) await startStudentSession(res.data);
+    else if (res.status === 401) session.set("");
+  }
+
+  async function toggleSaved(paper, button) {
+    if (!isAuthenticated) {
+      openAuth("signup");
+      return;
+    }
+    const add = !saved.has(paper.id);
+    button.disabled = true;
+    const res = await S.apiFetch(`/api/account/saved/${encodeURIComponent(paper.id)}`, { method: add ? "PUT" : "DELETE" }, csrfToken);
+    button.disabled = false;
+    button.focus({ preventScroll: true });
+    if (res.status === 401) {
+      signOutLocally();
+      openAuth("login");
+      $("authError").textContent = "Your session ended. Please sign in again.";
+      return;
+    }
+    if (!res.ok) {
+      toast(res.offline ? "Could not save. Check your internet connection." : res.error);
+      return;
+    }
+    if (add) saved.add(paper.id);
+    else saved.delete(paper.id);
+    if ($("savedOnly").checked) {
+      render();
+    } else {
+      button.textContent = add ? "Saved" : "Save";
+      button.setAttribute("aria-pressed", String(add));
+    }
+    toast(add ? "Added to your saved papers." : "Removed from your saved papers.");
   }
 
   function resetFilters() {
-    ["searchInput", "gradeFilter", "subjectFilter", "yearFilter", "typeFilter", "streamFilter"].forEach((id) => {
+    ["searchInput", "gradeFilter", "subjectFilter", "yearFilter", "typeFilter", "streamFilter", "mediumFilter"].forEach((id) => {
       $(id).value = "";
     });
+    $("savedOnly").checked = false;
     $("sortFilter").value = "newest";
     render();
   }
@@ -217,15 +319,12 @@
   function closeModal(el) {
     if (!el || el.classList.contains("hidden")) return;
     el.classList.add("hidden");
-    if (el.id === "loginModal" && !isAuthenticated) {
-      $("loginOpen").focus();
-    }
     if (el.id === "messageModal" && messageOpener) {
       messageOpener.focus();
     }
   }
 
-  ["searchInput", "gradeFilter", "subjectFilter", "yearFilter", "typeFilter", "streamFilter", "sortFilter"].forEach((id) => {
+  ["searchInput", "gradeFilter", "subjectFilter", "yearFilter", "typeFilter", "streamFilter", "mediumFilter", "savedOnly", "sortFilter"].forEach((id) => {
     $(id).addEventListener(id === "searchInput" ? "input" : "change", render);
   });
 
@@ -245,10 +344,164 @@
     });
   });
 
-  $("loginOpen").addEventListener("click", () => {
-    $("loginError").textContent = "";
-    openModal("loginModal");
-    $("loginEmail").focus();
+  /* Shortcuts into the library */
+  function showInLibrary(id, value) {
+    resetFilters();
+    $(id).value = value;
+    render();
+    $("papers").scrollIntoView();
+  }
+
+  $("quickSearch").addEventListener("submit", (e) => {
+    e.preventDefault();
+    showInLibrary("searchInput", $("quickInput").value.trim());
+  });
+  document.querySelectorAll("[data-stream]").forEach((btn) => {
+    btn.addEventListener("click", () => showInLibrary("streamFilter", btn.dataset.stream));
+  });
+  document.querySelectorAll("[data-medium]").forEach((btn) => {
+    btn.addEventListener("click", () => showInLibrary("mediumFilter", btn.dataset.medium));
+  });
+
+  function showStreamCounts() {
+    if (isSampleMode) return;
+    document.querySelectorAll("[data-stream]").forEach((btn) => {
+      const count = papers.filter((p) => p.stream === btn.dataset.stream).length;
+      btn.querySelector("em").textContent = count ? `${count} ${count === 1 ? "paper" : "papers"}` : "No papers yet";
+    });
+  }
+
+  /* Sign in and create account */
+  let authMode = "login";
+
+  function openAuth(mode) {
+    authMode = mode;
+    const isSignup = mode === "signup";
+    $("authForm").reset();
+    $("authError").textContent = "";
+    $("authHeading").textContent = isSignup ? "Create your account" : "Sign in";
+    $("authSubmit").textContent = isSignup ? "Create account" : "Sign in";
+    $("authSwitchText").textContent = isSignup ? "Already have an account?" : "New here?";
+    $("authSwitch").textContent = isSignup ? "Sign in" : "Create account";
+    $("authPassword").autocomplete = isSignup ? "new-password" : "current-password";
+    document.querySelectorAll("[data-signup]").forEach((node) => node.classList.toggle("hidden", !isSignup));
+    if (!$("authDialog").open) $("authDialog").showModal();
+    $(isSignup ? "authName" : "authEmail").focus();
+  }
+
+  $("loginOpen").addEventListener("click", () => openAuth("login"));
+  $("signupOpen").addEventListener("click", () => openAuth("signup"));
+  $("authSwitch").addEventListener("click", () => openAuth(authMode === "signup" ? "login" : "signup"));
+  $("joinBtn").addEventListener("click", () => (isAuthenticated ? openAccount() : openAuth("signup")));
+  $("accountOpen").addEventListener("click", () => openAccount());
+  document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
+    btn.addEventListener("click", () => btn.closest("dialog").close());
+  });
+
+  const sendJson = (path, method, data) =>
+    S.apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }, csrfToken);
+
+  const errorText = (res) => (res.offline ? "The server can't be reached. Check your internet connection and try again." : res.error);
+
+  $("authForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const isSignup = authMode === "signup";
+    const name = S.cleanText($("authName").value, 60);
+    const email = S.cleanText($("authEmail").value, S.MAX_LENGTHS.email);
+    const password = $("authPassword").value;
+    const errorEl = $("authError");
+    errorEl.textContent = "";
+    if (isSignup && name.length < 2) errorEl.textContent = "Enter your name.";
+    else if (!email || !password) errorEl.textContent = "Enter your email and password.";
+    else if (isSignup && password.length < 8) errorEl.textContent = "The password needs at least 8 characters.";
+    if (errorEl.textContent) return;
+
+    $("authSubmit").disabled = true;
+    const res = isSignup
+      ? await sendJson("/api/auth/signup", "POST", { name, email, password, grade: $("authGrade").value, website: $("authWebsite").value })
+      : await sendJson("/api/auth/login", "POST", { email, password });
+    $("authSubmit").disabled = false;
+
+    if (res.ok && res.data && res.data.needCode) {
+      errorEl.textContent = "This is a staff account. Sign in on the admin page.";
+      return;
+    }
+    if (!res.ok || !res.data || res.data.authenticated !== true) {
+      errorEl.textContent = errorText(res) || "Could not sign in.";
+      return;
+    }
+    $("authForm").reset();
+    $("authDialog").close();
+    await startStudentSession(res.data);
+    toast(isSignup ? "Your account is ready." : "You are signed in.");
+  });
+
+  /* My account */
+  async function openAccount() {
+    await loadAccount();
+    if (!isAuthenticated) {
+      openAuth("login");
+      return;
+    }
+    if (!account) {
+      toast("Could not open your account. Try again.");
+      return;
+    }
+    $("accountInfo").textContent = `${account.email}. ${saved.size} saved ${saved.size === 1 ? "paper" : "papers"}.`;
+    $("profileName").value = account.name;
+    $("profileGrade").value = account.grade;
+    for (const id of ["passwordForm", "deleteForm"]) $(id).reset();
+    for (const id of ["profileError", "passwordError", "deleteError"]) $(id).textContent = "";
+    $("accountDialog").showModal();
+  }
+
+  // Sends one of the account forms and shows its result.
+  async function submitAccount(form, errorId, path, method, data, done) {
+    const button = form.querySelector('[type="submit"]');
+    $(errorId).textContent = "";
+    button.disabled = true;
+    const res = await sendJson(path, method, data);
+    button.disabled = false;
+    button.focus(); // turning a button off drops the keyboard focus
+    if (res.status === 401) {
+      $("accountDialog").close();
+      signOutLocally();
+      openAuth("login");
+      $("authError").textContent = "Your session ended. Please sign in again.";
+    } else if (!res.ok) {
+      $(errorId).textContent = errorText(res);
+    } else {
+      done();
+    }
+  }
+
+  $("profileForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = { name: $("profileName").value, grade: $("profileGrade").value };
+    submitAccount(e.target, "profileError", "/api/account", "PUT", data, () => toast("Changes saved."));
+  });
+  $("passwordForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = { currentPassword: $("passwordOld").value, newPassword: $("passwordNew").value };
+    submitAccount(e.target, "passwordError", "/api/account/password", "POST", data, () => {
+      e.target.reset();
+      toast("Password changed. Other devices were signed out.");
+    });
+  });
+  $("deleteForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitAccount(e.target, "deleteError", "/api/account", "DELETE", { password: $("deletePassword").value }, () => {
+      $("accountDialog").close();
+      signOutLocally();
+      toast("Your account was deleted.");
+    });
+  });
+  $("showSaved").addEventListener("click", () => {
+    $("accountDialog").close();
+    resetFilters();
+    $("savedOnly").checked = true;
+    render();
+    $("papers").scrollIntoView();
   });
 
   document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -263,7 +516,6 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      closeModal($("loginModal"));
       closeModal($("messageModal"));
       return;
     }
@@ -277,49 +529,6 @@
       e.preventDefault();
       $("searchInput").focus();
     }
-  });
-
-  $("loginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const email = S.cleanText($("loginEmail").value, S.MAX_LENGTHS.email);
-    const password = $("loginPassword").value;
-    const errorEl = $("loginError");
-    const submitBtn = $("loginSubmit");
-
-    if (!email || !password) {
-      errorEl.textContent = "Please enter both email and password.";
-      return;
-    }
-
-    errorEl.textContent = "";
-    submitBtn.disabled = true;
-
-    const res = await S.apiFetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password })
-    });
-
-    $("loginPassword").value = "";
-    submitBtn.disabled = false;
-
-    if (res.ok && res.data && res.data.authenticated === true) {
-      isAuthenticated = true;
-      csrfToken = typeof res.data.csrfToken === "string" ? res.data.csrfToken : "";
-      updateAuthUI();
-      $("loginForm").reset();
-      closeModal($("loginModal"));
-      toast("Signed in successfully.");
-      await loadPapers();
-      return;
-    }
-
-    if (res.offline || res.status === 404) {
-      errorEl.textContent = "Student sign-in will activate once the SQL backend API is connected.";
-      return;
-    }
-
-    errorEl.textContent = res.error || "Invalid email or password.";
   });
 
   /* Paper requests, problem reports and feedback */
@@ -396,24 +605,14 @@
   }
 
   $("studentLogout").addEventListener("click", async () => {
+    $("accountDialog").close();
     await S.apiFetch("/api/auth/logout", { method: "POST" }, csrfToken);
-    isAuthenticated = false;
-    csrfToken = "";
-    updateAuthUI();
-    toast("Signed out.");
+    signOutLocally();
+    toast("You are signed out.");
   });
 
-  function initHeroCounters() {
-    const counters = document.querySelectorAll(".hero-stats [data-count]");
-    counters.forEach((el, idx) => {
-      const target = Number(el.dataset.count);
-      if (!Number.isFinite(target)) return;
-      S.animateCount(el, target, { from: 0, duration: 750 + idx * 120 });
-    });
-  }
-
   function initScrollReveal() {
-    const targets = document.querySelectorAll(".section-heading, .filter-panel, .results-line, .study-banner, footer");
+    const targets = document.querySelectorAll(".section-heading, .filter-panel, .streams h2, .shelf, .sides .wrap > *, .medium-list, .join .wrap > *, .faq .wrap, footer");
     if (!targets.length) return;
 
     const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -451,7 +650,6 @@
       const maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 1);
       const progress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
       doc.style.setProperty("--scroll-progress", progress.toFixed(4));
-      doc.style.setProperty("--hero-shift", `${Math.min(window.scrollY, 500) * 0.12}px`);
     }
 
     window.addEventListener(
@@ -468,7 +666,6 @@
   }
 
   updateAuthUI();
-  initHeroCounters();
   initScrollReveal();
   initScrollEffects();
   checkStudentSession();

@@ -5,8 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const PAGE_SIZE = 25;
   const STATUS_BATCH = 100; // server limit per request
-  const VIEWS = ["dashboard", "papers", "upload", "messages", "bin", "activity", "team", "settings"];
-  const ADMIN_VIEWS = ["bin", "activity", "team"];
+  const VIEWS = ["dashboard", "papers", "upload", "messages", "students", "bin", "activity", "team", "settings"];
+  const ADMIN_VIEWS = ["students", "bin", "activity", "team"];
 
   // Auth and paper state stays in memory only.
   let papers = [];
@@ -191,6 +191,7 @@
     });
     if (!signedIn) return;
     if (name === "messages") loadMessages();
+    if (name === "students") loadStudents();
     if (name === "bin") loadBin();
     if (name === "activity") loadActivity();
     if (name === "team") loadTeam();
@@ -211,7 +212,7 @@
     showCodeStep(false);
     resetTwoStep();
     $("teamForm").reset();
-    for (const id of ["messageList", "binList", "activityList", "teamList"]) $(id).replaceChildren();
+    for (const id of ["messageList", "studentList", "binList", "activityList", "teamList"]) $(id).replaceChildren();
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
     $("passwordForm").reset();
     showView();
@@ -926,6 +927,83 @@
 
   $("messageFilters").addEventListener("input", renderMessages);
 
+  /* ---------- Student accounts ---------- */
+
+  const STUDENTS_PER_PAGE = 50;
+  let studentPage = 1;
+  let studentRequest = 0;
+
+  async function loadStudents() {
+    const request = ++studentRequest;
+    const query = new URLSearchParams({ q: $("stSearch").value, state: $("stState").value, page: studentPage });
+    const res = await api(`/api/admin/students?${query}`);
+    if (request !== studentRequest || sessionLost(res)) return; // a newer search replaced this one
+    if (!res.ok || !res.data || !Array.isArray(res.data.students)) {
+      toast("Could not load the student accounts.");
+      return;
+    }
+    const { total, students } = res.data;
+    const pages = Math.max(1, Math.ceil(total / STUDENTS_PER_PAGE));
+    if (studentPage > pages) {
+      studentPage = pages;
+      loadStudents();
+      return;
+    }
+    $("studentInfo").textContent = plural(total, "student");
+    $("studentList").replaceChildren(
+      ...(students.length ? students.map(createStudent) : [el("li", { className: "muted", textContent: "No students found." })])
+    );
+    $("studentPager").classList.toggle("hidden", pages === 1);
+    $("stPage").textContent = `Page ${studentPage} of ${pages}`;
+    $("stPrev").disabled = studentPage === 1;
+    $("stNext").disabled = studentPage === pages;
+  }
+
+  function createStudent(u) {
+    const about = [u.email];
+    if (u.grade) about.push(`Grade ${u.grade}`);
+    about.push(`joined ${formatDate(u.joined)}`, u.lastLogin ? `last sign-in ${formatDate(u.lastLogin)}` : "never signed in");
+    const text = el("div", {}, el("b", { textContent: u.name || "No name" }), el("small", { textContent: about.join(", ") }));
+    if (!u.isActive) text.append(el("small", { className: "no-pdf", textContent: " Access removed" }));
+    return el(
+      "li",
+      {},
+      text,
+      linkButton("Reset password", u.email, () => {
+        const password = prompt(`New password for ${u.email} (at least 8 characters):`);
+        if (password) changeStudent(u, { password }, "Password reset. Tell the student the new one.");
+      }),
+      u.isActive
+        ? linkButton("Remove access", u.email, () => confirm(`Stop ${u.email} from signing in? You can undo this.`) && changeStudent(u, { isActive: false }, "Access removed."), true)
+        : linkButton("Restore access", u.email, () => changeStudent(u, { isActive: true }, "Access restored.")),
+      linkButton("Delete", u.email, () => confirm(`Delete the account of ${u.email} and their saved papers? This cannot be undone.`) && changeStudent(u, null, "Account deleted."), true)
+    );
+  }
+
+  async function changeStudent(u, data, done) {
+    const path = `/api/admin/users/${u.id}`;
+    const res = data ? await sendJson(path, data, "PUT") : await api(path, "DELETE");
+    if (sessionLost(res)) return;
+    toast(res.ok ? done : res.error);
+    await loadStudents();
+  }
+
+  let studentTimer = 0;
+  $("studentFilters").addEventListener("input", () => {
+    clearTimeout(studentTimer);
+    studentPage = 1;
+    studentTimer = setTimeout(loadStudents, 250);
+  });
+  $("studentFilters").addEventListener("submit", (e) => e.preventDefault());
+  $("stPrev").addEventListener("click", () => {
+    studentPage--;
+    loadStudents();
+  });
+  $("stNext").addEventListener("click", () => {
+    studentPage++;
+    loadStudents();
+  });
+
   /* ---------- Recycle bin ---------- */
 
   async function loadBin() {
@@ -966,6 +1044,7 @@
     PURGE: "deleted for good",
     IMPORT: "imported a backup",
     TEAM: "changed the team",
+    STUDENT: "managed a student account",
     NOTICE: "changed the notice",
     SECURITY: "changed security"
   };
@@ -1176,7 +1255,7 @@
     if (errorEl.textContent) return;
 
     $("pwSubmit").disabled = true;
-    const res = await sendJson("/api/admin/password", { currentPassword, newPassword });
+    const res = await sendJson("/api/account/password", { currentPassword, newPassword });
     $("pwSubmit").disabled = false;
     if (sessionLost(res)) return;
     if (!res.ok) {

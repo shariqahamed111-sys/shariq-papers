@@ -20,7 +20,9 @@ const MEDIUMS = ["English", "Sinhala", "Tamil"];
 const STATUSES = ["draft", "published"];
 const STAFF = ["admin", "editor"];
 const KINDS = ["request", "report", "feedback"];
-const MIN_PASSWORD = 12;
+const MIN_PASSWORD = 12; // staff
+const MIN_STUDENT_PASSWORD = 8;
+const minPassword = (role: string) => STAFF.includes(role) ? MIN_PASSWORD : MIN_STUDENT_PASSWORD;
 const HOUR = 3600_000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -125,11 +127,11 @@ async function checkPassword(user: any, password: string) {
   return false;
 }
 
-function checkNewPassword(value: unknown) {
+function checkNewPassword(value: unknown, min = MIN_PASSWORD) {
   const next = String(value ?? "");
   // bcrypt ignores everything after 72 bytes, so longer passwords are refused.
-  if (next.length < MIN_PASSWORD || new TextEncoder().encode(next).length > 72) {
-    throw new HttpError(400, `Use ${MIN_PASSWORD} to 72 characters for the new password.`);
+  if (next.length < min || new TextEncoder().encode(next).length > 72) {
+    throw new HttpError(400, `Use ${min} to 72 characters for the new password.`);
   }
   return next;
 }
@@ -196,7 +198,14 @@ async function login(req: Request) {
       return json({ error: "That code is wrong or already used.", needCode: true }, 401);
     }
   }
-  await run(db.from("users").update({ failed_login_attempts: 0, locked_until: null }).eq("id", user.id));
+  return await startSession(user);
+}
+
+// deno-lint-ignore no-explicit-any
+async function startSession(user: any) {
+  await run(db.from("users").update({
+    failed_login_attempts: 0, locked_until: null, last_login_at: new Date().toISOString(),
+  }).eq("id", user.id));
   await run(db.from("user_sessions").delete().lt("expires_at", new Date().toISOString()));
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const token_hash = await sha256(token);
@@ -207,15 +216,58 @@ async function login(req: Request) {
   // The site sends this value back in the X-CSRF-Token header; it is the session token.
   return json({
     authenticated: true, role: user.role, csrfToken: token, twoStep: Boolean(user.totp_secret),
+    name: user.display_name,
   });
+}
+
+/* ---------- Student accounts ---------- */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// deno-lint-ignore no-explicit-any
+function readProfile(body: any) {
+  const display_name = String(body?.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const grade = String(body?.grade ?? "") || null;
+  if (display_name.length < 2) throw new HttpError(400, "Enter your name.");
+  if (grade && !["12", "13"].includes(grade)) throw new HttpError(400, "Choose Grade 12 or 13.");
+  return { display_name, grade };
+}
+
+async function signup(req: Request) {
+  const body = await req.json().catch(() => ({}));
+  if (body?.website) throw new HttpError(400, "Could not create the account."); // hidden field that only bots fill in
+  const profile = readProfile(body);
+  const email = String(body?.email ?? "").trim().toLowerCase();
+  if (!EMAIL.test(email) || email.length > 254) throw new HttpError(400, "Enter a valid email.");
+  const password = checkNewPassword(body?.password, MIN_STUDENT_PASSWORD);
+
+  const signup_ip_hash = await hashIp(req);
+  // A class can sign up together from one school connection.
+  if (await countRecent("users", "signup_ip_hash", signup_ip_hash) >= 40 || await countRecent("users") >= 300) {
+    throw new HttpError(429, "Too many new accounts right now. Please try again in an hour.");
+  }
+  await run(db.from("users").update({ signup_ip_hash: null })
+    .lt("created_at", new Date(Date.now() - 24 * HOUR).toISOString()).not("signup_ip_hash", "is", null));
+  const { error } = await db.from("users").insert({
+    ...profile, email, signup_ip_hash, role: "student", password_hash: await bcrypt.hash(password, 12),
+  });
+  if (error?.code === "23505") throw new HttpError(409, "An account with this email already exists. Sign in instead.");
+  if (error) throw error;
+  return await startSession(await run(db.from("users").select("*").eq("email", email).single()));
 }
 
 /* ---------- Public: student messages and the home page notice ---------- */
 
-async function countMessages(ip_hash?: string) {
-  let query = db.from("messages").select("id", { count: "exact", head: true })
+async function hashIp(req: Request) {
+  const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "";
+  return await sha256(KEY + ip.trim());
+}
+
+// Rows added in the last hour, in total or from one address.
+async function countRecent(table: string, column?: string, ipHash?: string) {
+  let query = db.from(table).select("id", { count: "exact", head: true })
     .gte("created_at", new Date(Date.now() - HOUR).toISOString());
-  if (ip_hash) query = query.eq("ip_hash", ip_hash);
+  if (column) query = query.eq(column, ipHash!);
   const { count, error } = await query;
   if (error) throw error;
   return count ?? 0;
@@ -235,10 +287,9 @@ async function addMessage(req: Request) {
   if (kind !== "feedback" && message.length < 3) throw new HttpError(400, "Write a short message.");
   if (paper_id !== null && !ID.test(paper_id)) throw new HttpError(400, "Invalid paper.");
 
-  const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "";
-  const ip_hash = await sha256(KEY + ip.trim());
+  const ip_hash = await hashIp(req);
   // Whole schools can share one address, so the limit per address is not too strict.
-  if (await countMessages(ip_hash) >= 10 || await countMessages() >= 300) {
+  if (await countRecent("messages", "ip_hash", ip_hash) >= 10 || await countRecent("messages") >= 300) {
     throw new HttpError(429, "Too many messages right now. Please try again in an hour.");
   }
   await run(db.from("messages").update({ ip_hash: null })
@@ -261,7 +312,7 @@ async function getSession(req: Request) {
   const token = req.headers.get("x-csrf-token") ?? "";
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, "Please sign in.");
   const s = await run(db.from("user_sessions")
-    .select("token_hash, expires_at, users(id, email, role, is_active)")
+    .select("token_hash, expires_at, users(id, email, role, is_active, display_name)")
     .eq("token_hash", await sha256(token)).maybeSingle());
   if (!s || !s.users?.is_active || new Date(s.expires_at) <= new Date()) {
     throw new HttpError(401, "Please sign in.");
@@ -299,6 +350,7 @@ async function handle(req: Request) {
   if (route === "GET /notice") return json(await publicNotice());
   if (route === "POST /messages") return json(await addMessage(req), 201);
   if (route === "POST /auth/login") return await login(req);
+  if (route === "POST /auth/signup") return await signup(req);
   const counted = route.match(/^POST \/papers\/([A-Za-z0-9_-]{1,64})\/download$/)?.[1];
   if (counted) {
     await run(db.rpc("count_download", { p_id: counted }));
@@ -307,36 +359,23 @@ async function handle(req: Request) {
 
   const session = await getSession(req);
   if (route === "GET /auth/me") {
-    return json({ authenticated: true, role: session.user.role, csrfToken: session.token });
+    return json({
+      authenticated: true, role: session.user.role, csrfToken: session.token, name: session.user.display_name,
+    });
   }
   if (route === "POST /auth/logout") {
     await run(db.from("user_sessions").delete().eq("token_hash", session.hash));
     return json({ ok: true });
   }
 
-  // Everything below is for staff. Editors can add and edit papers and answer messages;
-  // adminOnly() guards the rest.
-  if (!STAFF.includes(session.user.role)) throw new HttpError(403, "Access denied.");
-  const adminOnly = () => {
-    if (session.user.role !== "admin") throw new HttpError(403, "Only an admin can do this.");
-  };
   const me = () => run(db.from("users").select("*").eq("id", session.user.id).single());
   const endSessions = (userId: number) =>
     run(db.from("user_sessions").delete().eq("user_id", userId).neq("token_hash", session.hash));
-  const audit = (action: string, paper_id: string | null, details = "") =>
-    run(db.from("admin_audit_logs").insert({
-      admin_id: session.user.id, action, paper_id, details: details.slice(0, 500),
-    }));
 
-  if (route === "GET /admin/papers") return json(await listPapers("admin"));
-  if (route === "GET /admin/bin") {
-    adminOnly();
-    return json(await listPapers("bin"));
-  }
-
-  if (route === "POST /admin/password") {
+  // Your own account, for every role.
+  if (route === "POST /account/password") {
     const body = await req.json().catch(() => ({}));
-    const next = checkNewPassword(body?.newPassword);
+    const next = checkNewPassword(body?.newPassword, minPassword(session.user.role));
     const user = await me();
     if (!await checkPassword(user, String(body?.currentPassword ?? ""))) {
       throw new HttpError(400, "Current password is wrong.");
@@ -348,8 +387,65 @@ async function handle(req: Request) {
       updated_at: new Date().toISOString(),
     }).eq("id", user.id));
     await endSessions(user.id);
-    await audit("SECURITY", null, "Changed own password");
+    if (STAFF.includes(user.role)) {
+      await run(db.from("admin_audit_logs").insert({
+        admin_id: user.id, action: "SECURITY", details: "Changed own password",
+      }));
+    }
     return json({ ok: true });
+  }
+  if (route === "GET /account") {
+    const user = await me();
+    const saved = await run(db.from("saved_papers").select("paper_id").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(1000));
+    return json({
+      name: user.display_name, email: user.email, grade: user.grade ?? "",
+      // deno-lint-ignore no-explicit-any
+      saved: saved.map((s: any) => s.paper_id),
+    });
+  }
+  if (route === "PUT /account") {
+    const profile = readProfile(await req.json().catch(() => ({})));
+    await run(db.from("users").update({ ...profile, updated_at: new Date().toISOString() }).eq("id", session.user.id));
+    return json({ ok: true });
+  }
+  if (route === "DELETE /account") {
+    // Staff accounts stay, because the activity history points to them.
+    if (session.user.role !== "student") throw new HttpError(403, "Ask an admin to remove a staff account.");
+    const body = await req.json().catch(() => ({}));
+    if (!await checkPassword(await me(), String(body?.password ?? ""))) throw new HttpError(400, "Password is wrong.");
+    await run(db.from("users").delete().eq("id", session.user.id));
+    return json({ ok: true });
+  }
+  const savedId = path.match(/^\/account\/saved\/([A-Za-z0-9_-]{1,64})$/)?.[1];
+  if (savedId && req.method === "PUT") {
+    const { count, error } = await db.from("saved_papers").select("paper_id", { count: "exact", head: true })
+      .eq("user_id", session.user.id);
+    if (error) throw error;
+    if ((count ?? 0) >= 1000) throw new HttpError(400, "You can save up to 1000 papers.");
+    await run(db.from("saved_papers").upsert({ user_id: session.user.id, paper_id: savedId }));
+    return json({ ok: true });
+  }
+  if (savedId && req.method === "DELETE") {
+    await run(db.from("saved_papers").delete().eq("user_id", session.user.id).eq("paper_id", savedId));
+    return json({ ok: true });
+  }
+
+  // Everything below is for staff. Editors can add and edit papers and answer messages;
+  // adminOnly() guards the rest.
+  if (!STAFF.includes(session.user.role)) throw new HttpError(403, "Access denied.");
+  const adminOnly = () => {
+    if (session.user.role !== "admin") throw new HttpError(403, "Only an admin can do this.");
+  };
+  const audit = (action: string, paper_id: string | null, details = "") =>
+    run(db.from("admin_audit_logs").insert({
+      admin_id: session.user.id, action, paper_id, details: details.slice(0, 500),
+    }));
+
+  if (route === "GET /admin/papers") return json(await listPapers("admin"));
+  if (route === "GET /admin/bin") {
+    adminOnly();
+    return json(await listPapers("bin"));
   }
 
   if (route === "POST /admin/two-step/start") {
@@ -468,7 +564,7 @@ async function handle(req: Request) {
     adminOnly();
     const body = await req.json().catch(() => ({}));
     const email = String(body?.email ?? "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new HttpError(400, "Enter a valid email.");
+    if (!EMAIL.test(email) || email.length > 254) throw new HttpError(400, "Enter a valid email.");
     if (!STAFF.includes(body?.role)) throw new HttpError(400, "Invalid role.");
     const password_hash = await bcrypt.hash(checkNewPassword(body?.password), 12);
     const { error } = await db.from("users").insert({ email, password_hash, role: body.role });
@@ -477,17 +573,43 @@ async function handle(req: Request) {
     await audit("TEAM", null, `Added ${email} as ${body.role}`);
     return json({ ok: true }, 201);
   }
+  if (route === "GET /admin/students") {
+    adminOnly();
+    const params = new URL(req.url).searchParams;
+    const page = Math.min(Math.max(Math.trunc(Number(params.get("page"))) || 1, 1), 100_000);
+    const state = params.get("state");
+    // These characters have a meaning in filters, so they are dropped from the search.
+    const search = (params.get("q") ?? "").replace(/[,()"\\%*:]/g, " ").trim().slice(0, 100);
+    let query = db.from("users")
+      .select("id, email, display_name, grade, is_active, created_at, last_login_at", { count: "exact" })
+      .eq("role", "student");
+    if (state === "active" || state === "blocked") query = query.eq("is_active", state === "active");
+    if (search) query = query.or(`email.ilike."%${search}%",display_name.ilike."%${search}%"`);
+    const { data, count, error } = await query.order("id", { ascending: false })
+      .range((page - 1) * 50, page * 50 - 1);
+    if (error && error.code !== "PGRST103") throw error; // PGRST103: page is past the end
+    return json({
+      total: count ?? 0,
+      // deno-lint-ignore no-explicit-any
+      students: (data ?? []).map((u: any) => ({
+        id: u.id, email: u.email, name: u.display_name, grade: u.grade ?? "", isActive: u.is_active,
+        joined: u.created_at, lastLogin: u.last_login_at,
+      })),
+    });
+  }
   const userId = path.match(/^\/admin\/users\/(\d{1,15})$/)?.[1];
   if (userId && req.method === "PUT") {
     adminOnly();
     // Not allowing changes to yourself means at least one admin always remains.
     if (Number(userId) === Number(session.user.id)) throw new HttpError(400, "You can't change your own account here.");
-    const user = await run(db.from("users").select("id, email").eq("id", userId).in("role", STAFF).maybeSingle());
+    const user = await run(db.from("users").select("id, email, role").eq("id", userId).maybeSingle());
     if (!user) throw new HttpError(404, "Account not found.");
+    const isStudent = user.role === "student";
     const body = await req.json().catch(() => ({}));
     const changes: Record<string, unknown> = {};
     const notes: string[] = [];
     if (body?.role !== undefined) {
+      if (isStudent) throw new HttpError(400, "Add staff in Team with their own account.");
       if (!STAFF.includes(body.role)) throw new HttpError(400, "Invalid role.");
       changes.role = body.role;
       notes.push(`role set to ${body.role}`);
@@ -497,7 +619,7 @@ async function handle(req: Request) {
       notes.push(changes.is_active ? "access restored" : "access removed");
     }
     if (body?.password !== undefined) {
-      changes.password_hash = await bcrypt.hash(checkNewPassword(body.password), 12);
+      changes.password_hash = await bcrypt.hash(checkNewPassword(body.password, minPassword(user.role)), 12);
       changes.failed_login_attempts = 0;
       changes.locked_until = null;
       notes.push("password reset");
@@ -509,7 +631,16 @@ async function handle(req: Request) {
     if (!notes.length) throw new HttpError(400, "Nothing to change.");
     await run(db.from("users").update({ ...changes, updated_at: new Date().toISOString() }).eq("id", user.id));
     await run(db.from("user_sessions").delete().eq("user_id", user.id));
-    await audit("TEAM", null, `${user.email}: ${notes.join(", ")}`);
+    // Students are logged by number, so their email is not kept after they delete the account.
+    if (isStudent) await audit("STUDENT", null, `Student ${user.id}: ${notes.join(", ")}`);
+    else await audit("TEAM", null, `${user.email}: ${notes.join(", ")}`);
+    return json({ ok: true });
+  }
+  if (userId && req.method === "DELETE") {
+    adminOnly();
+    const rows = await run(db.from("users").delete().eq("id", userId).eq("role", "student").select("id"));
+    if (!rows.length) throw new HttpError(404, "Student account not found.");
+    await audit("STUDENT", null, `Student ${userId}: account deleted`);
     return json({ ok: true });
   }
 
@@ -609,7 +740,7 @@ async function respond(req: Request) {
     return await handle(req);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);
-    if ((e as { code?: string })?.code === "23503") return json({ error: "The linked paper no longer exists." }, 400);
+    if ((e as { code?: string })?.code === "23503") return json({ error: "This paper no longer exists." }, 400);
     console.error(e);
     return json({ error: "Server error." }, 500);
   }

@@ -32,7 +32,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_recovery JSONB NOT NULL DEFAULT 
 -- Activity history
 ALTER TABLE admin_audit_logs DROP CONSTRAINT IF EXISTS admin_audit_logs_action_check;
 ALTER TABLE admin_audit_logs ADD CONSTRAINT admin_audit_logs_action_check CHECK (
-  action IN ('CREATE', 'UPDATE', 'DELETE', 'IMPORT', 'RESTORE', 'PURGE', 'TEAM', 'NOTICE', 'SECURITY')
+  action IN ('CREATE', 'UPDATE', 'DELETE', 'IMPORT', 'RESTORE', 'PURGE', 'TEAM', 'STUDENT', 'NOTICE', 'SECURITY')
 );
 
 -- Student requests, problem reports and feedback. No names or emails are collected.
