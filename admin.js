@@ -862,15 +862,17 @@
     showOnly(status);
   });
 
-  /* ---------- Messages from students ---------- */
+  /* ---------- Feedbacks from students ---------- */
 
-  const KIND_NAMES = { request: "Paper request", report: "Problem report", feedback: "Feedback" };
+  const KIND_NAMES = { request: "Paper request", report: "Problem report", feedback: "Rating" };
+  const HISTORY_LIMIT = 500; // the API sends the latest ones only
+  let showHistory = false;
 
   async function loadMessages() {
     const res = await api("/api/admin/messages");
     if (sessionLost(res)) return;
     if (!res.ok || !Array.isArray(res.data)) {
-      toast("Could not load messages.");
+      toast("Could not load the feedbacks.");
       return;
     }
     messages = res.data;
@@ -879,40 +881,59 @@
 
   function renderMessages() {
     const fresh = messages.filter((m) => !m.is_done).length;
+    const handled = messages.length - fresh;
     $("messageCount").textContent = fresh || "";
     $("messageCount").classList.toggle("hidden", !fresh);
+    $("mNew").textContent = `New (${fresh})`;
+    $("mHistory").textContent = `History (${handled})`;
+    $("mNew").setAttribute("aria-pressed", String(!showHistory));
+    $("mHistory").setAttribute("aria-pressed", String(showHistory));
 
-    const state = $("mState").value;
     const kind = $("mKind").value;
-    const list = messages.filter((m) => (!kind || m.kind === kind) && (!state || m.is_done === (state === "done")));
+    const search = $("mSearch").value.trim().toLowerCase();
+    const list = messages.filter(
+      (m) =>
+        m.is_done === showHistory &&
+        (!kind || m.kind === kind) &&
+        (!search || `${m.message} ${paperOf(m)?.title || ""}`.toLowerCase().includes(search))
+    );
+    if (showHistory) list.sort((a, b) => new Date(b.done_at || b.created_at) - new Date(a.done_at || a.created_at));
+
     const ratings = messages.filter((m) => m.rating).map((m) => m.rating);
     const average = ratings.reduce((sum, n) => sum + n, 0) / ratings.length;
     $("messageInfo").textContent =
-      plural(list.length, "message") +
-      (ratings.length ? `. Average rating ${average.toFixed(1)} out of 5 from ${plural(ratings.length, "student")}.` : "");
+      plural(list.length, "feedback") +
+      (ratings.length ? `. Average rating ${average.toFixed(1)} out of 5 from ${plural(ratings.length, "rating")}.` : "") +
+      (showHistory && handled >= HISTORY_LIMIT ? ` Only the latest ${HISTORY_LIMIT} are shown.` : "");
 
-    $("messageList").replaceChildren(
-      ...(list.length ? list.map(createMessage) : [el("li", { className: "muted", textContent: "No messages here." })])
-    );
+    const empty = kind || search ? "Nothing matches." : showHistory ? "Feedbacks you mark as done are kept here." : "No new feedbacks.";
+    $("messageList").replaceChildren(...(list.length ? list.map(createMessage) : [el("li", { className: "muted", textContent: empty })]));
   }
 
+  const paperOf = (m) => (m.paper_id ? papers.find((p) => p.id === m.paper_id) : undefined);
+
   function createMessage(m) {
-    const paper = m.paper_id && papers.find((p) => p.id === m.paper_id);
-    const about = [KIND_NAMES[m.kind], formatDate(m.created_at)];
-    if (m.rating) about.splice(1, 0, `${m.rating} out of 5`);
+    const paper = paperOf(m);
+    const title = m.rating ? `${KIND_NAMES[m.kind]}: ${m.rating} out of 5` : KIND_NAMES[m.kind];
     const text = el(
       "div",
       {},
-      el("small", { textContent: about.join(", ") }),
+      el("b", { textContent: title }),
       el("p", { className: "message", textContent: m.message || "No comment" })
     );
-    if (m.kind === "report") text.append(el("small", { textContent: paper ? `Paper: ${paper.title}` : "Paper no longer in the library" }));
+    if (m.kind === "report") {
+      text.append(el("small", { className: "line", textContent: paper ? `Paper: ${paper.title}` : "Paper no longer in the library" }));
+    }
+    text.append(el("small", { className: "line", textContent: `Sent ${formatDate(m.created_at)}` }));
+    if (m.done_at) {
+      text.append(el("small", { className: "line", textContent: `Done ${formatDate(m.done_at)}${m.done_by ? ` by ${m.done_by}` : ""}` }));
+    }
     const name = `${KIND_NAMES[m.kind]} ${m.id}`;
     const row = el("li", {}, text);
     if (paper) row.append(linkButton("Edit paper", paper.title, () => openEditor(paper)));
-    row.append(linkButton(m.is_done ? "Mark as new" : "Mark done", name, () => changeMessage(m, "PUT")));
+    row.append(linkButton(m.is_done ? "Move back to New" : "Mark done", name, () => changeMessage(m, "PUT")));
     if (isAdmin()) {
-      row.append(linkButton("Delete", name, () => confirm("Delete this message for good?") && changeMessage(m, "DELETE"), true));
+      row.append(linkButton("Delete", name, () => confirm("Delete this feedback for good?") && changeMessage(m, "DELETE"), true));
     }
     return row;
   }
@@ -921,10 +942,16 @@
     const path = `/api/admin/messages/${m.id}`;
     const res = method === "PUT" ? await sendJson(path, { done: !m.is_done }, "PUT") : await api(path, method);
     if (sessionLost(res)) return;
-    if (!res.ok) toast(res.error);
+    toast(!res.ok ? res.error : method === "DELETE" ? "Feedback deleted." : m.is_done ? "Moved back to New." : "Moved to History.");
     await loadMessages();
   }
 
+  function showMessages(history) {
+    showHistory = history;
+    renderMessages();
+  }
+  $("mNew").addEventListener("click", () => showMessages(false));
+  $("mHistory").addEventListener("click", () => showMessages(true));
   $("messageFilters").addEventListener("input", renderMessages);
 
   /* ---------- Student accounts ---------- */

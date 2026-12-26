@@ -308,6 +308,13 @@ async function publicNotice() {
   return { message: notice.ends_on && notice.ends_on < today ? "" : notice.message };
 }
 
+async function emailsOf(ids: (number | null)[]): Promise<Map<number | null, string>> {
+  const unique = [...new Set(ids.filter((id) => id !== null))];
+  const people = unique.length ? await run(db.from("users").select("id, email").in("id", unique)) : [];
+  // deno-lint-ignore no-explicit-any
+  return new Map(people.map((u: any) => [u.id, u.email]));
+}
+
 async function getSession(req: Request) {
   const token = req.headers.get("x-csrf-token") ?? "";
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, "Please sign in.");
@@ -498,14 +505,22 @@ async function handle(req: Request) {
   }
 
   if (route === "GET /admin/messages") {
-    const rows = await run(db.from("messages").select("id, kind, message, rating, paper_id, is_done, created_at")
-      .order("id", { ascending: false }).limit(500));
-    return json(rows);
+    // New ones and the history are read apart, so a long history can't push out new ones.
+    const read = (done: boolean) =>
+      run(db.from("messages").select("id, kind, message, rating, paper_id, is_done, created_at, done_at, done_by")
+        .eq("is_done", done).order(done ? "done_at" : "id", { ascending: false, nullsFirst: false }).limit(500));
+    const rows = (await Promise.all([read(false), read(true)])).flat();
+    const emails = await emailsOf(rows.map((r) => r.done_by));
+    return json(rows.map((r) => ({ ...r, done_by: emails.get(r.done_by) ?? "" })));
   }
   const messageId = path.match(/^\/admin\/messages\/(\d{1,15})$/)?.[1];
   if (messageId && req.method === "PUT") {
     const body = await req.json().catch(() => ({}));
-    await run(db.from("messages").update({ is_done: body?.done === true }).eq("id", messageId));
+    const is_done = body?.done === true;
+    // Only a real change is recorded, so the history keeps who handled it first.
+    await run(db.from("messages").update({
+      is_done, done_at: is_done ? new Date().toISOString() : null, done_by: is_done ? session.user.id : null,
+    }).eq("id", messageId).eq("is_done", !is_done));
     return json({ ok: true });
   }
   if (messageId && req.method === "DELETE") {
@@ -520,12 +535,8 @@ async function handle(req: Request) {
     let query = db.from("admin_audit_logs").select("id, admin_id, action, paper_id, details, created_at");
     if (Number.isSafeInteger(before) && before > 0) query = query.lt("id", before);
     const rows = await run(query.order("id", { ascending: false }).limit(50));
-    const people = rows.length
-      // deno-lint-ignore no-explicit-any
-      ? await run(db.from("users").select("id, email").in("id", [...new Set(rows.map((r: any) => r.admin_id))]))
-      : [];
     // deno-lint-ignore no-explicit-any
-    const emails = new Map(people.map((u: any) => [u.id, u.email]));
+    const emails = await emailsOf(rows.map((r: any) => r.admin_id));
     // deno-lint-ignore no-explicit-any
     return json(rows.map((r: any) => ({
       id: r.id, who: emails.get(r.admin_id) ?? "", action: r.action, details: r.details ?? "", at: r.created_at,

@@ -46,7 +46,7 @@ Roles: `admin` can do everything. `editor` can list, add, edit and publish paper
 | `POST` | `/api/account/password` | Signed in | Changes the own password and ends other sessions. Replaces `/api/admin/password`. |
 | `PUT` / `DELETE` | `/api/account/saved/:paperId` | Signed in | Saves or removes a paper. |
 | `GET` | `/api/admin/students?q=&state=&page=` | Admin | 50 students at a time. `PUT` and `DELETE` on `/api/admin/users/:id` manage them. |
-| `GET` / `PUT` / `DELETE` | `/api/admin/messages/:id` | Staff, delete is admin only | Lists, marks done, deletes. |
+| `GET` / `PUT` / `DELETE` | `/api/admin/messages/:id` | Staff, delete is admin only | Feedbacks. Lists the new ones and the latest 500 handled ones, with who handled them and when. Marks done, deletes. |
 | `POST` | `/api/admin/two-step/start`, `/confirm`, `/off` | Staff | TOTP setup with 8 one-time recovery codes, stored as SHA-256 hashes. |
 
 ---

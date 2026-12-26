@@ -615,6 +615,37 @@ body:not(.signed-in) #menuOpen,
   padding-left: 8px;
 }
 
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button {
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 16px;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tabs button:hover {
+  color: var(--text);
+}
+
+.tabs button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.todo .line {
+  display: block;
+}
+
 .list-bar {
   display: flex;
   flex-wrap: wrap;
@@ -892,6 +923,10 @@ body:not(.signed-in) #menuOpen,
 }
 
 @media (max-width: 760px) {
+  #messageList li > div {
+    flex-basis: 100%;
+  }
+
   .admin-body .topbar {
     padding: 0 8px;
   }

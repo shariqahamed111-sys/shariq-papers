@@ -72,7 +72,7 @@
         </div>
         <div class="nav-group">
           <p>Students</p>
-          <a href="#messages" title="Messages"><svg class="icon" aria-hidden="true"><use href="#i-messages"></use></svg><span>Messages</span><b class="nav-count hidden" id="messageCount"></b></a>
+          <a href="#messages" title="Feedbacks"><svg class="icon" aria-hidden="true"><use href="#i-messages"></use></svg><span>Feedbacks</span><b class="nav-count hidden" id="messageCount"></b></a>
           <a href="#students" title="Student accounts" data-admin><svg class="icon" aria-hidden="true"><use href="#i-students"></use></svg><span>Student accounts</span></a>
         </div>
         <div class="nav-group">
@@ -172,10 +172,14 @@
         </section>
 
         <section data-view="messages" class="hidden">
-          <div class="view-head"><h1 tabindex="-1">Messages</h1></div>
+          <div class="view-head"><h1 tabindex="-1">Feedbacks</h1></div>
+          <div class="tabs" role="group" aria-label="Show">
+            <button type="button" id="mNew" aria-pressed="true">New</button>
+            <button type="button" id="mHistory" aria-pressed="false">History</button>
+          </div>
           <div class="filter-bar short" id="messageFilters">
-            <label>Show<select id="mState"><option value="new">New</option><option value="done">Done</option><option value="">All</option></select></label>
-            <label>Kind<select id="mKind"><option value="">All</option><option value="request">Paper requests</option><option value="report">Problem reports</option><option value="feedback">Feedback</option></select></label>
+            <label>Search<input type="search" id="mSearch" maxlength="100" placeholder="Words or paper title"></label>
+            <label>Kind<select id="mKind"><option value="">All</option><option value="request">Paper requests</option><option value="report">Problem reports</option><option value="feedback">Ratings and comments</option></select></label>
           </div>
           <div class="list-bar"><p id="messageInfo" role="status"></p></div>
           <ul class="todo" id="messageList"></ul>
@@ -210,7 +214,7 @@
 
         <section data-view="team" class="hidden">
           <div class="view-head"><h1 tabindex="-1">Team</h1></div>
-          <p class="muted">Admins can do everything. Editors can add, edit and publish papers and handle messages, but can't delete papers or manage the team.</p>
+          <p class="muted">Admins can do everything. Editors can add, edit and publish papers and handle feedbacks, but can't delete papers or manage the team.</p>
           <ul class="todo" id="teamList"></ul>
           <h2 class="spaced">Add a person</h2>
           <form id="teamForm" novalidate>
